@@ -32,7 +32,9 @@ def test_teacher_composes_questions(new_page):
     ]
     assert options == ["ПК-1", "ПК-2"]  # только компетенции этой дисциплины
     form.get_by_label("Тип задания").select_option("open")
-    form.locator("textarea").fill("Команда Git для просмотра истории коммитов – git ________.")
+    form.locator("textarea").first.fill(
+        "Команда Git для просмотра истории коммитов – git ________."
+    )
     form.locator("input[placeholder='Правильный ответ']").fill("log")
     form.locator("button:text-is('Сохранить')").click()
     expect(page.locator("td:has-text('просмотра истории коммитов')")).to_be_visible()
@@ -47,9 +49,9 @@ def test_admin_adds_teacher_and_assigns_discipline(admin_page: Page, new_page):
     )
     page.click("form >> button:text-is('Добавить')")
     row = page.locator(".notice tr", has=page.locator("td:text-is('Лебедев Олег Игоревич')"))
-    expect(row).to_contain_text("Лебедев О.И.")
+    expect(row).to_contain_text("ЛебедевОИ")
     temp = row.locator("code").nth(1).inner_text()
-    expect(page.locator(".notice")).to_contain_text("Соколова А.П.")
+    expect(page.locator(".notice")).to_contain_text("СоколоваАП")
 
     open_section(page, "Подготовка", "Учебный план и преподаватели")
     row = page.locator("tr", has=page.locator("td:text-is('Математика')"))
