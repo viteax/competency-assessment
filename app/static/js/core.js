@@ -10,7 +10,8 @@ export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
     if (value === null || value === undefined || value === false) continue;
-    if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+    if (key === "onsubmit") el.addEventListener("submit", guardedSubmit(el, value));
+    else if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
     else if (key === "class") el.className = value;
     else el.setAttribute(key, value === true ? "" : value);
   }
@@ -19,6 +20,26 @@ export function h(tag, attrs = {}, ...children) {
     el.append(child instanceof Node ? child : String(child));
   }
   return el;
+}
+
+// Пока форма отправляется, её кнопки выключены, а повторная отправка (двойной щелчок, Enter
+// при медленном ответе сервера) игнорируется: иначе запись создавалась дважды.
+function guardedSubmit(form, handler) {
+  return async (event) => {
+    if (form.dataset.busy) {
+      event.preventDefault();
+      return;
+    }
+    form.dataset.busy = "1";
+    const buttons = [...form.querySelectorAll("button:not([disabled])")];
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      await handler(event);
+    } finally {
+      delete form.dataset.busy;
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  };
 }
 
 // Заменяет содержимое элемента; вложенные массивы и пустые значения допустимы.

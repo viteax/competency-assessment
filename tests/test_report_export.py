@@ -129,3 +129,12 @@ def test_student_sees_own_profile(admin: TestClient, student: TestClient):
     mine = student.get("/me/reports/profile").json()
     assert [(c["code"], c["value"]) for c in mine["competencies"]] == [("ОПК-5", 1.0)]
     assert student.get(f"/reports/groups/{a['group']['id']}/profile").status_code == 403
+
+
+def test_excel_keeps_students_with_zero_score(admin: TestClient, login):
+    a = assign(admin, ["ОПК-5"])
+    take(login("student2", "student123"), admin, a["assignment"]["id"], right=0)
+    response = admin.get(f"/reports/groups/{a['group']['id']}/competencies.xlsx")
+    ws = load_workbook(io.BytesIO(response.content))["Компетенции"]
+    rows = {r[0]: r for r in ws.iter_rows(min_row=2, values_only=True) if r[0]}
+    assert rows["Петрова Анна Сергеевна"][3] == "0 из 3"

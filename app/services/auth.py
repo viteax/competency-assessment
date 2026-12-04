@@ -2,9 +2,10 @@
 
 import math
 import secrets
+import threading
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
 from app import models, schemas
@@ -137,6 +138,18 @@ def find_user(session: Session, login: str) -> models.User | None:
     return matches[0] if len(matches) == 1 else None  # из нескольких не угадываем
 
 
+# Учётки сотрудников создаются по очереди: два одновременных запроса с одним ФИО (повторная
+# отправка формы при медленном ответе) иначе оба проходят проверку на дубль. Блокировка
+# процесса – для одного воркера и SQLite, блокировка PostgreSQL до конца транзакции – между
+# воркерами.
+_staff_lock = threading.Lock()
+
+
+def _lock_staff_accounts(session: Session) -> None:
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(text("SELECT pg_advisory_xact_lock(hashtext('staff-accounts'))"))
+
+
 def ensure_new_staff_name(session: Session, full_name: str) -> None:
     """Вторая учётка преподавателя с тем же ФИО – почти всегда случайный дубль: за ним
     закрепили бы часть дисциплин, и квоты разошлись бы по двум учёткам."""
@@ -154,6 +167,12 @@ def ensure_new_staff_name(session: Session, full_name: str) -> None:
 def create_teachers(session: Session, full_names: list[str]) -> schemas.TeachersResult:
     """Учётки по списку ФИО; логин – из фамилии и инициалов. Пароль показывается один раз и
     нужно сменить его при первом входе. Строка с ошибкой пропускается, остальные создаются."""
+    with _staff_lock:
+        _lock_staff_accounts(session)
+        return _create_teachers(session, full_names)
+
+
+def _create_teachers(session: Session, full_names: list[str]) -> schemas.TeachersResult:
     result = schemas.TeachersResult()
     taken: set[str] = set()
     for name in filter(None, (" ".join(n.split()) for n in full_names)):

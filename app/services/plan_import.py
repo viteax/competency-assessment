@@ -215,6 +215,14 @@ def _discipline_kind(code: str) -> models.DisciplineKind:
     return models.DisciplineKind.REGULAR
 
 
+def _practice_type(code: str) -> str:
+    """Вид практики по индексу: «Б2.В.01(У)» – учебная (У), «Б2.В.02(П)» – производственная (П);
+    у дисциплин – пустая строка."""
+    if not code.startswith("Б2"):
+        return ""
+    return code[code.rfind("(") :] if code.endswith(")") and "(" in code else code
+
+
 def _control_semesters(row: list[str], columns: dict[str, int]) -> list[int]:
     """Семестры из колонок форм контроля: «125» – 1, 2 и 5-й; после 9-го – буквы A, B, C."""
     result = set()
@@ -263,6 +271,15 @@ def _disciplines(
             competencies=_codes(cell(row, competencies)),
         )
         same = by_name.get(name)
+        if same is not None and _practice_type(same.code) != _practice_type(code):
+            # Учебная и производственная практика с одним названием – разные практики: свои
+            # семестры и компетенции. Вторая получает индекс в названии.
+            discipline.name = name = f"{name} ({code})"
+            warnings.append(
+                f"«{same.name}» в плане дважды ({same.code} и {code}) – разные виды практики, "
+                f"вторая названа «{name}»"
+            )
+            same = by_name.get(name)
         if same is None:
             by_name[name] = discipline
             continue
