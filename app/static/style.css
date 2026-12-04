@@ -55,6 +55,10 @@
 * { box-sizing: border-box; }
 /* hidden скрывает и элементы со своим display (ссылки-кнопки a.button и т. п.). */
 [hidden] { display: none !important; }
+/* Полоса прокрутки видна всегда: страница не съезжает вбок, когда при переходе между
+   экранами полоса появляется или пропадает. scrollbar-gutter: stable здесь место не держал
+   (проверено в Chromium), поэтому overflow-y: scroll; тест – test_page_does_not_shift_*. */
+html { overflow-y: scroll; }
 
 body {
   margin: 0;

@@ -52,3 +52,15 @@ def test_clicking_open_tab_keeps_typed_text(admin_page: Page):
     page.click(".subnav >> text=Студенты")
     page.wait_for_timeout(300)
     expect(name).to_have_value("Орлова Вера Игоревна")
+
+
+def test_page_does_not_shift_when_scrollbar_appears(admin_page: Page):
+    # Полоса прокрутки появляется только на длинных экранах; без резерва под нее
+    # содержимое съезжает вбок при переходе между короткой и длинной страницей.
+    page = admin_page
+    width = "document.documentElement.clientWidth"
+    page.set_viewport_size({"width": 1280, "height": 3000})  # все помещается
+    without_scroll = page.evaluate(width)
+    page.set_viewport_size({"width": 1280, "height": 300})  # нужна прокрутка
+    assert page.evaluate("document.documentElement.scrollHeight > innerHeight")
+    assert page.evaluate(width) == without_scroll

@@ -85,7 +85,11 @@ def server(seeded_db: Path, tmp_path: Path) -> Iterator[str]:
 @pytest.fixture(scope="session")
 def browser() -> Iterator[Browser]:
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=os.environ.get("E2E_CHROMIUM") or None)
+        b = p.chromium.launch(
+            executable_path=os.environ.get("E2E_CHROMIUM") or None,
+            # Полосы прокрутки как у пользователей: иначе не видно сдвига страницы из-за них.
+            ignore_default_args=["--hide-scrollbars"],
+        )
         yield b
         b.close()
 
