@@ -21,6 +21,7 @@ def create_direction(data: schemas.DirectionIn, session: SessionDep):
 def list_directions(session: SessionDep):
     return session.scalars(
         select(models.Direction).order_by(
+            models.Direction.archived,
             models.Direction.code,
             models.Direction.plan_year.desc().nulls_last(),
             models.Direction.profile_key,
@@ -33,6 +34,16 @@ def update_direction(direction_id: int, data: schemas.DirectionIn, session: Sess
     direction = get_or_404(session, models.Direction, direction_id)
     catalogs.ensure_plan_is_free(session, data, direction.id)
     return update_fields(session, direction, data)
+
+
+@router.put("/directions/{direction_id}/archive", response_model=schemas.DirectionOut)
+def archive_direction(direction_id: int, data: schemas.DirectionArchive, session: SessionDep):
+    """Перенести учебный план в архив (или вернуть): в шапке архивные планы не предлагаются,
+    группы, вопросы и результаты остаются."""
+    direction = get_or_404(session, models.Direction, direction_id)
+    direction.archived = data.archived
+    session.commit()
+    return direction
 
 
 @router.delete("/directions/{direction_id}", status_code=204)

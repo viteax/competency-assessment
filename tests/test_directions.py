@@ -267,3 +267,27 @@ def test_saving_plan_without_changes_is_fine(admin: TestClient):
 
 def test_profile_key_ignores_punctuation():
     assert profile_key("Управление (по отраслям).") == profile_key("управление по отраслям")
+
+
+def test_plan_goes_to_archive_and_back(admin: TestClient):
+    plan = admin.post("/directions", json={"code": "27.04.05", "name": "Инноватика"}).json()
+    assert plan["archived"] is False
+    archived = admin.put(f"/directions/{plan['id']}/archive", json={"archived": True}).json()
+    assert archived["archived"] is True
+    listed = admin.get("/directions").json()
+    assert listed[-1]["id"] == plan["id"]  # архивные – в конце списка
+    back = admin.put(f"/directions/{plan['id']}/archive", json={"archived": False})
+    assert back.json()["archived"] is False
+
+
+def test_plan_standards_show_only_linked_functions(admin: TestClient):
+    standards = admin.get(f"/directions/{demo_direction(admin)}/standards").json()
+    functions = {
+        f["code"]: f["competency_codes"]
+        for s in standards
+        for g in s["general_functions"]
+        for f in g["functions"]
+    }
+    assert "ПК-1" in functions["A/02.3"]
+    other = admin.post("/directions", json={"code": "27.04.05", "name": "Инноватика"}).json()
+    assert admin.get(f"/directions/{other['id']}/standards").json() == []

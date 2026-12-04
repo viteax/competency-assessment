@@ -21,6 +21,11 @@ class DirectionOut(ORM, DirectionIn):
     id: int
     label: str
     intake_years: list[int]
+    archived: bool
+
+
+class DirectionArchive(BaseModel):
+    archived: bool
 
 
 class GroupIn(BaseModel):

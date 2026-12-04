@@ -7,7 +7,14 @@ const KEY = "catalog-direction";
 
 export const directionLabel = (d) => d.label;
 
-export function currentDirection(directions) {
+// Архивные планы в шапке не предлагаются (если активных нет – показываются все).
+const active = (directions) => {
+  const open = directions.filter((d) => !d.archived);
+  return open.length ? open : directions;
+};
+
+export function currentDirection(all) {
+  const directions = active(all);
   let saved = null;
   try {
     saved = Number(localStorage.getItem(KEY));
@@ -70,7 +77,7 @@ export async function refreshDirectionBar() {
   if (!bar) return;
   const directions = await api("/directions");
   const current = currentDirection(directions);
-  fill(bar, current ? directionPicker(directions, current, onSwitch) : null);
+  fill(bar, current ? directionPicker(active(directions), current, onSwitch) : null);
 }
 
 // Экран направления: screen(render, direction); без направления – подсказка под заголовком.

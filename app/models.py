@@ -130,6 +130,8 @@ class Direction(Base):
     profile: Mapped[str | None] = mapped_column(String(255))
     plan_year: Mapped[int | None] = mapped_column(Integer)
     profile_key: Mapped[str] = mapped_column(String(255), default="", server_default="")
+    # План в архиве: заменён новым, в шапке не предлагается; данные и результаты остаются.
+    archived: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     groups: Mapped[list["Group"]] = relationship(back_populates="direction")
 

@@ -174,7 +174,7 @@ export async function studentImportView() {
     const defaultGroup = h("select", {}, h("option", { value: "" }, "– не задана –"),
       groups.map((g) => h("option", { value: g.id }, g.name)));
     const direction = h("select", {}, h("option", { value: "" }, "– выберите –"),
-      directions.map((d) => h("option", { value: d.id }, d.label)));
+      directions.filter((d) => !d.archived).map((d) => h("option", { value: d.id }, d.label)));
     const createAccounts = h("input", { type: "checkbox", checked: true });
 
     const rows = p.rows.map((r) => ({

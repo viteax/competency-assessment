@@ -133,6 +133,7 @@ async function crudSection(cfg) {
               h("tr", {},
                 cfg.columns.map(([, cell, cls], i) => h("td", { class: cls ?? classes[i] }, cell(row))),
                 h("td", { class: "actions" },
+                  cfg.actions ? cfg.actions(row, refresh) : null,
                   h("button", { class: "link", onclick: () => openForm(row) }, "Изменить"),
                   h("button", {
                     class: "link danger",
@@ -220,9 +221,18 @@ export const CATALOGS = {
     return crudSection({
       load: () => api("/directions"),
       label: (r) => r.label,
-      removeWarning: "Вместе с ним удалятся его компетенции, дисциплины и семестры. План с группами или вопросами в банке удалить нельзя.",
+      removeWarning: "Вместе с ним удалятся его компетенции, дисциплины и семестры. План с группами или вопросами в банке удалить нельзя – перенесите его в архив.",
+      hint: "Когда план актуализируют, загрузите новый (с новым годом разработки), а старый перенесите в архив: он пропадёт из выбора в шапке, а группы, вопросы и результаты останутся.",
+      actions: (r, refresh) => h("button", {
+        class: "link",
+        onclick: async () => {
+          await api(`/directions/${r.id}/archive`, { method: "PUT", body: { archived: !r.archived } });
+          await refreshDirectionBar();
+          await refresh();
+        },
+      }, r.archived ? "Вернуть из архива" : "В архив"),
       columns: [
-        ["Код", (r) => r.code],
+        ["Код", (r) => r.archived ? [r.code, " ", h("span", { class: "badge" }, "архив")] : r.code],
         ["Название", (r) => r.name],
         ["Программа", (r) => r.profile || "–"],
         ["Год разработки", (r) => r.plan_year ?? "–"],

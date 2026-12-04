@@ -27,8 +27,7 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
         op.execute("ALTER TYPE questionkind ADD VALUE IF NOT EXISTS 'single'")
-    with op.batch_alter_table("question") as batch:
-        batch.add_column(sa.Column("scenario", sa.Text(), nullable=True))
+    op.add_column("question", sa.Column("scenario", sa.Text(), nullable=True))
 
 
 def downgrade() -> None:
@@ -38,8 +37,7 @@ def downgrade() -> None:
         raise RuntimeError(
             f"заданий с выбором одного ответа – {used}: удалите их или смените тип перед откатом"
         )
-    with op.batch_alter_table("question") as batch:
-        batch.drop_column("scenario")
+    op.drop_column("question", "scenario")
     if bind.dialect.name == "postgresql":
         op.execute("ALTER TYPE questionkind RENAME TO questionkind_old")
         sa.Enum("matching", "sequence", "open", name="questionkind").create(bind)
