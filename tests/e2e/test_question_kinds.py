@@ -17,7 +17,7 @@ def test_editor_creates_matching_question(admin_page: Page):
     form = page.locator("form.edit-form")
     form.get_by_label("Тип задания").select_option("matching")
     form.get_by_label("Уровень сложности").select_option("advanced")
-    form.locator("textarea").fill("Соотнесите протоколы и порты:")
+    form.locator("textarea").first.fill("Соотнесите протоколы и порты:")
     rows = form.locator(".pair-row")
     expect(rows).to_have_count(4)
     for i, (left, right) in enumerate(
@@ -65,7 +65,7 @@ def test_student_answers_every_kind(admin_page: Page, new_page):
     items = block(seq).locator(".seq-list li")
     for target, option in enumerate(seq["options"]):  # пузырьком поднимаем нужный элемент
         while True:
-            texts = [t.strip() for t in items.locator("span").all_inner_texts()]
+            texts = [t.strip() for t in items.locator("span.grow").all_inner_texts()]
             pos = texts.index(option["text"])
             if pos == target:
                 break

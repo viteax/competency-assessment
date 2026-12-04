@@ -38,7 +38,7 @@ def test_menu_is_short_and_in_work_order(admin_page: Page):
         "Тесты",
         "Результаты",
         "Люди",
-        "Система",
+        "Настройки",
     ]
 
 

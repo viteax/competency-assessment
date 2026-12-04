@@ -40,7 +40,7 @@ def test_temporary_password_lifecycle(admin_page: Page):
     student.locator("text=Сбросить пароль").click()
     expect(page.locator(".notice")).to_contain_text("временный пароль")
 
-    open_section(page, "Система", "Журнал")
+    open_section(page, "Настройки", "Журнал")
     expect(page.locator("td:has-text('Сброс пароля')").first).to_be_visible()
     expect(page.locator("td:has-text('reset-password')").first).to_be_visible()  # путь – мелко
 

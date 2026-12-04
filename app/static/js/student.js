@@ -133,18 +133,52 @@ async function takeTest(assignmentId, render) {
   render(h("h1", {}, attempt.title), form);
 }
 
+// Перетаскивание элементов списка за ручку «⠿» – мышью и пальцем (pointer events: HTML5
+// drag-and-drop на телефонах не работает). Элемент встаёт перед тем, над чьей серединой он.
+function draggable(list, changed) {
+  list.addEventListener("pointerdown", (event) => {
+    const handle = event.target.closest(".drag-handle");
+    if (!handle) return;
+    const li = handle.closest("li");
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    li.classList.add("dragging");
+    const onMove = (e) => {
+      const over = [...list.children].find((other) => {
+        const box = other.getBoundingClientRect();
+        return other !== li && e.clientY < box.top + box.height / 2;
+      });
+      if (over) over.before(li);
+      else list.append(li);
+    };
+    const onUp = () => {
+      li.classList.remove("dragging");
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+      changed();
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  });
+}
+
 // Поле ответа для вопроса:
 // - body – элементы;
 // - read() – ответ для сдачи или null, если ответа нет или он неполный;
 // - draft() – ответ для черновика, в том числе неполный, или null;
 // - restore(answer) – показать ответ из черновика.
 // changed() вызывается при изменении, которого не видно по событиям input и change.
+// Подсказка над полем ответа: сценарий выполнения из ФОС, если он задан, иначе – по типу.
+const hint = (q, standard) => h("p", { class: q.scenario ? "hint scenario" : "hint" }, q.scenario || standard);
+
 function questionInput(q, changed) {
   if (q.kind === "open") {
     const input = h("input", { type: "text", maxlength: 500, autocomplete: "off", "aria-label": "Ответ" });
     const read = () => (input.value.trim() ? { question_id: q.id, text: input.value.trim() } : null);
     return {
-      body: [h("p", { class: "hint" }, "Впишите ответ – слово или словосочетание; регистр не важен."), input],
+      body: [hint(q, "Впишите ответ – слово или словосочетание; регистр не важен."), input],
       read,
       draft: read,
       restore: (a) => { input.value = a.text ?? ""; },
@@ -158,15 +192,16 @@ function questionInput(q, changed) {
       changed();
     };
     q.options.forEach((o) => {
-      const li = h("li", {}, h("span", {}, o.text),
+      const li = h("li", {}, h("span", { class: "drag-handle", "aria-hidden": "true", title: "Перетащите" }, "⠿"), h("span", { class: "grow" }, o.text),
         h("button", { type: "button", class: "link", title: "Выше", "aria-label": `Поднять: ${o.text}`, onclick: () => move(li, true) }, "↑"),
         h("button", { type: "button", class: "link", title: "Ниже", "aria-label": `Опустить: ${o.text}`, onclick: () => move(li, false) }, "↓"));
       li.dataset.id = o.id;
       list.append(li);
     });
+    draggable(list, changed);
     const read = () => ({ question_id: q.id, order: [...list.children].map((li) => Number(li.dataset.id)) });
     return {
-      body: [h("p", { class: "hint" }, "Расставьте элементы в правильном порядке кнопками ↑ ↓."), list],
+      body: [hint(q, "Расставьте элементы в правильном порядке: перетащите их мышью или пальцем, или двигайте кнопками ↑ ↓."), list],
       read,
       draft: read,
       restore: (a) => {
@@ -174,6 +209,23 @@ function questionInput(q, changed) {
         // Элементы, которых нет в черновике (вопрос успели изменить), остаются в конце.
         for (const id of a.order ?? []) if (items.has(id)) list.append(items.get(id));
         for (const [id, li] of items) if (!a.order?.includes(id)) list.append(li);
+      },
+    };
+  }
+  if (q.kind === "single") {
+    const name = `q${q.id}`;
+    const radios = q.options.map((o) => [o, h("input", { type: "radio", name, value: o.id })]);
+    const chosen = () => radios.find(([, r]) => r.checked)?.[0];
+    const read = () => (chosen() ? { question_id: q.id, choice: chosen().id } : null);
+    return {
+      body: [
+        hint(q, "Выберите один правильный ответ."),
+        h("div", { class: "choice-list" }, radios.map(([o, r]) => h("label", { class: "inline" }, r, o.text))),
+      ],
+      read,
+      draft: read,
+      restore: (a) => {
+        for (const [o, r] of radios) r.checked = o.id === a.choice;
       },
     };
   }
@@ -187,7 +239,7 @@ function questionInput(q, changed) {
   const pairs = () => Object.fromEntries(selects.filter(([, s]) => s.value).map(([left, s]) => [left.id, Number(s.value)]));
   return {
     body: [
-      h("p", { class: "hint" }, "Для каждого элемента выберите пару из списка. Каждый вариант используется не больше одного раза, некоторые могут остаться лишними."),
+      hint(q, "Для каждого элемента выберите пару из списка. Каждый вариант используется не больше одного раза, некоторые могут остаться лишними."),
       h("div", { class: "match-grid" }, selects.map(([left, select]) => [h("div", {}, left.text), select])),
     ],
     read: () => {
@@ -252,10 +304,11 @@ function laborSummary(labor) {
 }
 
 export async function studentResults(render) {
-  const [report, labor, profile] = await Promise.all([
+  const [report, labor, profile, glossary] = await Promise.all([
     api("/me/reports/competencies"),
     api("/me/reports/labor-functions"),
     api("/me/reports/profile"),
+    api("/me/reports/glossary"),
   ]);
   const correct = report.competencies.reduce((sum, c) => sum + c.correct, 0);
   const total = report.competencies.reduce((sum, c) => sum + c.total, 0);
@@ -269,10 +322,28 @@ export async function studentResults(render) {
     ),
     report.competencies.length ? laborSummary(labor) : null,
     report.competencies.length ? profileCharts(profile, "мои результаты") : null,
+    glossary.length ? glossaryView(glossary) : null,
     report.competencies.length
       ? h("details", { class: "card" },
-          h("summary", {}, "Подробно: трудовые функции профстандарта и нужные для них компетенции"),
+          h("summary", {}, "Расшифровка трудовых функций: какие компетенции нужны для каждой"),
           h("div", { class: "mt-m" }, laborFunctionsView(labor)))
       : null,
+  );
+}
+
+// Справочник компетенций учебного плана: что стоит за кодом в результатах.
+function glossaryView(glossary) {
+  return h("details", { class: "card" },
+    h("summary", {}, "Расшифровка компетенций"),
+    h("div", { class: "glossary mt-m" },
+      glossary.map((c) => h("div", { class: "glossary-item" },
+        h("p", { class: "m-0" }, h("strong", {}, c.code), ` – ${c.description}`),
+        c.indicators.length
+          ? h("ul", { class: "small" }, c.indicators.map((i) => h("li", {}, i)))
+          : null,
+        c.labor_functions.length
+          ? h("p", { class: "muted small m-0" }, "Трудовые функции: ", c.labor_functions.join("; "))
+          : null,
+      ))),
   );
 }

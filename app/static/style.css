@@ -215,7 +215,7 @@ code { font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
 .quota-grid { display: grid; gap: 6px; }
 .quota-row { display: flex; align-items: center; gap: 10px; font-weight: 400; margin: 0; }
 .quota-row span { flex: 1; }
-.quota-row input { max-width: 90px; }
+.quota-row input { max-width: 80px; flex: none; border: 2px solid var(--accent); font-weight: 600; }
 
 /* Прогресс преподавателя */
 .progress-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -284,3 +284,17 @@ details.card .card { border: none; padding: 0; margin: 12px 0 0; }
 .plan-tree .chips { display: inline-flex; vertical-align: middle; }
 /* Текст задания из нескольких абзацев (например, загруженный из ФОС) – с переносами строк. */
 .pre-line, .question p { white-space: pre-line; }
+
+/* Расшифровка компетенций у студента */
+.glossary { display: grid; gap: 12px; }
+.glossary-item ul { margin: 4px 0; padding-left: 20px; }
+
+/* Последовательность: перетаскивание за ручку */
+.drag-handle { cursor: grab; touch-action: none; user-select: none; padding: 0 6px; color: var(--muted); font-size: 18px; }
+.seq-list li.dragging { opacity: 0.6; outline: 2px dashed var(--accent); }
+.seq-list li .grow { flex: 1; }
+/* Выбор одного ответа */
+.choice-list { display: grid; gap: 6px; }
+/* Сценарий выполнения из ФОС заметнее стандартной подсказки */
+.question .hint.scenario { color: var(--text); background: var(--warn-bg); padding: 6px 10px; border-radius: 6px; white-space: pre-line; }
+.seq-list li .drag-handle { flex: none; }

@@ -37,7 +37,8 @@
 - `app/static/js/admin/` – экраны администратора; меню в `main.js` (`ADMIN_MENU`),
   разделы с вкладками – в `admin/pages.js`, главная – `admin/home.js`.
 - Роли: администратор, преподаватель (`teacher.js`), студент (`student.js`).
-- Типы заданий только три: `matching`, `sequence`, `open`.
+- Типы заданий: `matching`, `sequence`, `open`, `single` (выбор одного ответа, верный – `is_correct`).
+  У задания есть `scenario` – сценарий выполнения, его видит студент.
 - `scripts/seed.py` и `scripts/demo_questions.py` – демо-данные (учётки `admin`/`admin123`,
   `teacher`/`teacher123`, `student1..3`/`student123`, только при `ENVIRONMENT=dev`).
 

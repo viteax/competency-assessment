@@ -68,3 +68,25 @@ class ProfStandardOut(ORM):
     code: str
     name: str
     general_functions: list[GeneralLaborFunctionOut]
+
+
+class PlanLaborFunction(BaseModel):
+    code: str
+    name: str
+    competency_codes: list[str]  # компетенции этого плана, которые её формируют
+
+
+class PlanGeneralFunction(BaseModel):
+    code: str
+    name: str
+    qualification_level: int
+    functions: list[PlanLaborFunction]
+
+
+class PlanStandard(BaseModel):
+    """Профстандарт в разрезе учебного плана: только ОТФ и ТФ, связанные с его компетенциями.
+    Один профстандарт в разных планах может опираться на разные ТФ."""
+
+    code: str
+    name: str
+    general_functions: list[PlanGeneralFunction]

@@ -301,3 +301,49 @@ def test_other_code_with_single_plan_warns(admin: TestClient):
     assert doc["error"] is None
     assert doc["target_label"].startswith("09.03.04")
     assert any("не совпадает" in w for w in doc["warnings"])
+
+
+def test_round_trip_of_single_choice_and_scenario(admin: TestClient):
+    disc = discipline_id(admin, "Технологии программирования")
+    competency = next(
+        c
+        for c in admin.get("/competencies").json()
+        if c["id"]
+        in {
+            q["competency_id"]
+            for q in admin.get("/questions", params={"discipline_id": disc}).json()
+        }
+    )
+    base = {"competency_id": competency["id"], "discipline_id": disc}
+    single = admin.post(
+        "/questions",
+        json={
+            **base,
+            "text": "Какой протокол не устанавливает соединение?",
+            "kind": "single",
+            "options": [{"text": "TCP"}, {"text": "UDP", "is_correct": True}, {"text": "FTP"}],
+        },
+    )
+    assert single.status_code == 201, single.text
+    opened = admin.post(
+        "/questions",
+        json={
+            **base,
+            "text": "Сколько бит в байте?",
+            "kind": "open",
+            "scenario": "Прочитайте задание и запишите ответ.\nОтвет – число, записанное цифрами.",
+            "options": [{"text": "8"}],
+        },
+    )
+    assert opened.status_code == 201, opened.text
+    exported = admin.get(f"/disciplines/{disc}/fund.docx", params={"key": "true"}).content
+    doc = fund_import.parse("фом.docx", exported)
+    by_text = {t.text: t for t in doc.tasks}
+    got = by_text["Какой протокол не устанавливает соединение?"]
+    assert got.error is None and got.kind.value == "single"
+    assert {o.text: o.is_correct for o in got.options} == {"TCP": False, "UDP": True, "FTP": False}
+    assert by_text["Сколько бит в байте?"].scenario == opened.json()["scenario"]
+    preview = admin.post(
+        "/questions/import/preview", files={"file": ("фом.docx", exported, DOCX)}
+    ).json()
+    assert {q["status"] for q in preview["documents"][0]["questions"]} == {"duplicate"}

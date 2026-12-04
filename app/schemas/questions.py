@@ -15,6 +15,7 @@ class AnswerOptionIn(BaseModel):
     # Задание на соответствие: у элемента левого столбца – номер его пары в списке options
     # (у элементов правого столбца пусто).
     match_index: int | None = None
+    is_correct: bool = False  # выбор одного ответа: верный вариант (в других типах не важен)
 
 
 class AnswerOptionOut(ORM):
@@ -44,6 +45,10 @@ class QuestionIn(BaseModel):
     text: Text
     kind: QuestionKind
     difficulty: Difficulty = Difficulty.BASIC
+    # Как записать ответ (из ФОС или своими словами); пусто – стандартный текст для типа.
+    scenario: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = (
+        None
+    )
     options: list[AnswerOptionIn] = Field(min_length=1)
 
     @model_validator(mode="after")
@@ -51,7 +56,14 @@ class QuestionIn(BaseModel):
         options = self.options
         if self.kind != QuestionKind.MATCHING and any(o.match_index is not None for o in options):
             raise ValueError("пары задаются только в задании на соответствие")
-        if self.kind == QuestionKind.SEQUENCE:
+        if self.scenario == "":
+            self.scenario = None
+        if self.kind == QuestionKind.SINGLE:
+            if len(options) < 2:
+                raise ValueError("в задании с выбором ответа нужно не меньше двух вариантов")
+            if sum(o.is_correct for o in options) != 1:
+                raise ValueError("в задании с выбором ответа отметьте ровно один верный вариант")
+        elif self.kind == QuestionKind.SEQUENCE:
             if len(options) < 2:
                 raise ValueError("в последовательности нужно не меньше двух элементов")
         elif self.kind == QuestionKind.MATCHING:
@@ -79,5 +91,6 @@ class QuestionOut(ORM):
     text: str
     kind: QuestionKind
     difficulty: Difficulty
+    scenario: str | None
     options: list[AnswerOptionOut]
     in_use: bool  # входит в собранные тесты: менять можно только формулировки

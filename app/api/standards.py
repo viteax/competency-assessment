@@ -6,8 +6,15 @@ from sqlalchemy.orm import selectinload
 
 from app import models, schemas
 from app.api.deps import SessionDep, require_admin
-from app.services import catalogs
-from app.services.common import delete_or_conflict, get_many_or_404, get_or_404, save, update_fields
+from app.services import catalogs, reports
+from app.services.common import (
+    code_key,
+    delete_or_conflict,
+    get_many_or_404,
+    get_or_404,
+    save,
+    update_fields,
+)
 
 router = APIRouter(tags=["Профстандарты"], dependencies=[Depends(require_admin)])
 
@@ -153,3 +160,36 @@ def update_labor_function(
 def delete_labor_function(labor_function_id: int, session: SessionDep):
     labor_function = get_or_404(session, models.LaborFunction, labor_function_id)
     delete_or_conflict(session, labor_function, "на ТФ есть ссылки")
+
+
+@router.get("/directions/{direction_id}/standards", response_model=list[schemas.PlanStandard])
+def plan_standards(direction_id: int, session: SessionDep):
+    """Профстандарты учебного плана: ОТФ и ТФ, связанные с его компетенциями."""
+    get_or_404(session, models.Direction, direction_id)
+    standards: dict[int, schemas.PlanStandard] = {}
+    generals: dict[int, schemas.PlanGeneralFunction] = {}
+    for item in reports.labor_functions(session, {direction_id}):
+        general = item.function.general_function
+        standard = general.standard
+        if standard.id not in standards:
+            standards[standard.id] = schemas.PlanStandard(
+                code=standard.code, name=standard.name, general_functions=[]
+            )
+        if general.id not in generals:
+            generals[general.id] = schemas.PlanGeneralFunction(
+                code=general.code,
+                name=general.name,
+                qualification_level=general.qualification_level,
+                functions=[],
+            )
+            standards[standard.id].general_functions.append(generals[general.id])
+        generals[general.id].functions.append(
+            schemas.PlanLaborFunction(
+                code=item.function.code,
+                name=item.function.name,
+                competency_codes=sorted((c.code for c in item.competencies), key=code_key),
+            )
+        )
+    for standard in standards.values():
+        standard.general_functions.sort(key=lambda g: g.code)
+    return list(standards.values())

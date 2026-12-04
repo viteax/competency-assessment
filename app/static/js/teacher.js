@@ -41,8 +41,8 @@ export async function teacherDisciplines(render) {
             progressView(d),
             h("div", { class: "row mt-m" },
               h("button", { class: "primary", onclick: () => go(disciplineScreen(d.discipline_id)) }, "Составлять вопросы"),
-              h("a", { class: "button", download: "", href: fundUrl(d.discipline_id, false) }, "ФОМ в Word"),
-              h("a", { class: "button", download: "", href: fundUrl(d.discipline_id, true) }, "ФОМ с ответами (Word)"),
+              h("a", { class: "button", download: "", href: fundUrl(d.discipline_id, false) }, "Выгрузить ФОМ (Word)"),
+              h("a", { class: "button", download: "", href: fundUrl(d.discipline_id, true) }, "Выгрузить ФОМ с ответами (Word)"),
             ),
           )),
         ]

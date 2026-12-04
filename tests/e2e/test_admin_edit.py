@@ -31,7 +31,7 @@ def test_edit_catalogs(admin_page: Page):
     form.locator("textarea").fill("Способен проектировать программное обеспечение")
     form.locator("button:text-is('Сохранить')").click()
     row(page, "ПК-3").locator("text=Изменить").click()
-    page.locator("form.edit-form textarea").fill("Способен проектировать архитектуру ПО")
+    page.locator("form.edit-form textarea").first.fill("Способен проектировать архитектуру ПО")
     page.locator("form.edit-form button:text-is('Сохранить')").click()
     expect(page.locator("td:text-is('Способен проектировать архитектуру ПО')")).to_be_visible()
 
@@ -61,9 +61,10 @@ def test_edit_questions(admin_page: Page):
         "На установление соответствия",
         "На установление последовательности",
         "Открытого типа",
-    ]  # выбора одного ответа нет: кафедра использует три типа заданий
+        "С выбором одного ответа",
+    ]
     form.get_by_label("Тип задания").select_option(label="Открытого типа")
-    form.locator("textarea").fill("Какая диаграмма UML описывает классы?")
+    form.locator("textarea").first.fill("Какая диаграмма UML описывает классы?")
     form.locator("button:text-is('+ ещё вариант ответа')").click()
     options = form.locator(".option-row")
     expect(options).to_have_count(2)
@@ -73,7 +74,7 @@ def test_edit_questions(admin_page: Page):
 
     question = page.locator("tr", has=page.locator("td:has-text('Какая диаграмма UML')"))
     question.locator("text=Изменить").click()
-    page.locator("form.edit-form textarea").fill("Какая диаграмма UML описывает структуру?")
+    page.locator("form.edit-form textarea").first.fill("Какая диаграмма UML описывает структуру?")
     page.locator("form.edit-form button:text-is('Сохранить')").click()
     edited = page.locator("td:has-text('описывает структуру')")
     expect(edited).to_be_visible()
@@ -100,7 +101,7 @@ def test_mastery_threshold_setting(admin_page: Page):
     logout(page)
     login(page, "admin", "admin123")
 
-    open_section(page, "Система", "Настройки")
+    open_section(page, "Настройки", "Параметры оценки")
     field = page.locator("form input[type=number]")
     expect(field).to_have_value("60")
     field.fill("75")
@@ -110,5 +111,5 @@ def test_mastery_threshold_setting(admin_page: Page):
     open_section(page, "Результаты")
     expect(page.locator("text=компетенция сформирована (от 75% верных")).to_be_visible()
     page.reload()
-    open_section(page, "Система", "Настройки")
+    open_section(page, "Настройки", "Параметры оценки")
     expect(page.locator("form input[type=number]")).to_have_value("75")

@@ -2,7 +2,7 @@
 // группа → семестр → дисциплины, завершённые до него → компетенции этих дисциплин →
 // вопросы только из завершённых дисциплин, в вариантах – по числу студентов группы.
 
-import { api, errorBox, fill, h } from "../core.js";
+import { api, errorBox, fill, h, QUESTION_KINDS } from "../core.js";
 import { kindBadge, loadTests, withDirection } from "./directions.js";
 
 const KINDS = ["УК", "ОПК", "ПК"];
@@ -138,6 +138,11 @@ function newTestSection({ data, group, err, setSubmitBlocked }) {
   const perCompetency = numberInput({ min: 1, max: 50, value: 5, "aria-label": "Вопросов на компетенцию" });
   const variantsInput = numberInput({ min: 1, max: 300, "aria-label": "Вариантов" });
   const variantsHint = h("span", { class: "muted small" });
+  // Состав варианта по типам заданий: сколько каждого типа на компетенцию; пусто – любые.
+  const kindInputs = Object.entries(QUESTION_KINDS).map(([kind, label]) =>
+    [kind, label, numberInput({ min: 0, max: 50, placeholder: "любое", "aria-label": `Заданий ${label.toLowerCase()}` })]);
+  const kindCounts = () => Object.fromEntries(
+    kindInputs.filter(([, , input]) => input.value !== "" && Number(input.value) > 0).map(([kind, , input]) => [kind, Number(input.value)]));
 
   let plan = null; // ответ /tests/plan или null, если учебный план не учитывается
   const disciplineChecks = new Map(); // id дисциплины → чекбокс
@@ -236,6 +241,10 @@ function newTestSection({ data, group, err, setSubmitBlocked }) {
         h("div", {}, h("label", {}, "Вариантов"), variantsInput),
       ),
       h("p", { class: "muted small mt-xs mb-0" }, variantsHint),
+      h("details", { class: "mt-s" },
+        h("summary", {}, "Состав по типам заданий (необязательно)"),
+        h("p", { class: "muted small" }, "Сколько заданий каждого типа на компетенцию в каждом варианте, например 2 на соответствие и 2 на последовательность. Остальные вопросы – из типов, где поле пустое."),
+        h("div", { class: "row" }, kindInputs.map(([, label, input]) => h("div", {}, h("label", {}, label), input)))),
       summary,
     ),
     title,
@@ -258,6 +267,7 @@ function newTestSection({ data, group, err, setSubmitBlocked }) {
         competency_ids: selected.map((c) => c.id),
         discipline_ids: allowed ? poolOf(selected, allowed).map((d) => d.id) : [],
         questions_per_competency: Number(perCompetency.value),
+        kind_counts: kindCounts(),
         variant_count: Number(variantsInput.value) || null,
         semester: plan ? plan.semester : null,
       };

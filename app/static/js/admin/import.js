@@ -137,9 +137,9 @@ const STUDENT_FIELDS = [
   ["group", "Группа"],
   ["program", "Образовательная программа"],
   ["email", "E-mail"],
-  ["external_id", "Идентификатор в СДО"],
-  ["login", "Логин в СДО"],
-  ["role", "Роль"],
+  ["external_id", "ID в информационной системе вуза (СДО, Moodle, портал)"],
+  ["login", "Логин в информационной системе вуза"],
+  ["role", "Роль в СДО (строки не студентов не отмечаются)"],
 ];
 
 export async function studentImportView() {
@@ -174,7 +174,7 @@ export async function studentImportView() {
     const defaultGroup = h("select", {}, h("option", { value: "" }, "– не задана –"),
       groups.map((g) => h("option", { value: g.id }, g.name)));
     const direction = h("select", {}, h("option", { value: "" }, "– выберите –"),
-      directions.map((d) => h("option", { value: d.id }, d.label)));
+      directions.filter((d) => !d.archived).map((d) => h("option", { value: d.id }, d.label)));
     const createAccounts = h("input", { type: "checkbox", checked: true });
 
     const rows = p.rows.map((r) => ({
@@ -208,7 +208,7 @@ export async function studentImportView() {
         h("label", { class: "inline" }, createAccounts, "Создать учётные записи новым студентам (логины и пароли покажу один раз)"),
         h("div", { class: "table-wrap mt-m" },
           h("table", {},
-            h("tr", {}, ["", "Стр.", "ФИО", "Группа", "E-mail", "ID в СДО", "Роль", "Статус"].map((t) => h("th", {}, t))),
+            h("tr", {}, ["", "Стр.", "ФИО", "Группа", "E-mail", "ID в системе вуза", "Статус"].map((t) => h("th", {}, t))),
             rows.map(({ r, include }) => {
               const [label, cls] = STATUS[r.status];
               return h("tr", { class: r.is_student ? "" : "muted" },
@@ -218,7 +218,6 @@ export async function studentImportView() {
                 h("td", {}, r.existing_group && r.group && r.existing_group !== r.group ? `${r.existing_group} → ${r.group}` : (r.group || r.existing_group || "–")),
                 h("td", {}, r.email || "–"),
                 h("td", {}, r.external_id || "–"),
-                h("td", {}, r.role || "–"),
                 h("td", {}, h("span", { class: `badge ${cls}` }, label)),
               );
             }),

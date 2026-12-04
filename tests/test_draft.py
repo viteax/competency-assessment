@@ -28,7 +28,7 @@ def test_draft_comes_back_and_is_cleared_on_submit(admin: TestClient, student: T
     assert student.put(url, json={"answers": draft}).status_code == 204
 
     again = student.post("/me/attempts", json={"assignment_id": started["assignment_id"]})
-    assert again.json()["draft"] == [{**draft[0], "text": None, "order": None}]
+    assert again.json()["draft"] == [{**draft[0], "text": None, "order": None, "choice": None}]
 
     correct = correct_answers(admin)
     result = student.post(

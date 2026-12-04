@@ -23,8 +23,8 @@ def test_address_back_and_reload(admin_page: Page):
 
     open_section(page, "Люди", "Студенты")
     expect(page).to_have_url(address("people/студенты"))
-    open_section(page, "Система")
-    expect(page.locator("h1")).to_have_text("Система")
+    open_section(page, "Настройки")
+    expect(page.locator("h1")).to_have_text("Настройки")
 
     page.go_back()
     expect(page.locator("h1")).to_have_text("Люди")
@@ -52,7 +52,7 @@ def test_link_to_tab_and_unknown_address(admin_page: Page):
 
 def test_logout_forgets_address(admin_page: Page):
     page = admin_page
-    open_section(page, "Система", "Журнал")
+    open_section(page, "Настройки", "Журнал")
     logout(page)
     login(page, "student1", "student123")
     expect(page).to_have_url(re.compile(r"#/tests$"))

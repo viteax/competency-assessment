@@ -365,3 +365,23 @@ def test_file_without_program_and_year_warns_and_loads(admin: TestClient):
     assert _send(admin, "apply", profile=None, year=None).status_code == 200
     [found] = _plans(admin)
     assert (found["profile"], found["plan_year"]) == (None, None)
+
+
+def test_practices_of_different_types_with_one_name_stay_apart(monkeypatch):
+    from tests import import_samples
+
+    rows = list(import_samples.PLAN_ROWS)
+    at = next(i for i, r in enumerate(rows) if len(r) > 1 and r[1] == "Б2.О.01(У)") + 1
+    rows.insert(at, ("+", "Б2.О.02(П)", "Учебная практика", "", "", "4", {4: ("3", "108")}, "УК-1"))
+    monkeypatch.setattr(import_samples, "PLAN_ROWS", rows)
+    plan = plan_import.parse(plan_xlsx())
+    practices = {
+        d.code: (d.name, d.first_semester, d.competencies)
+        for d in plan.disciplines
+        if d.code.startswith("Б2")
+    }
+    assert practices == {
+        "Б2.О.01(У)": ("Учебная практика", 2, ["ОПК-1"]),
+        "Б2.О.02(П)": ("Учебная практика (Б2.О.02(П))", 4, ["УК-1"]),
+    }
+    assert any("разные виды практики" in w for w in plan.warnings)

@@ -201,7 +201,7 @@ def test_digit_teacher_logins_become_names(tmp_path):
                 "VALUES (?, ?, ?, ?, ?)",
                 (user_id, username, f"hash{user_id}", role, full_name),
             )
-        command.upgrade(config, "head")
+        command.upgrade(config, "b7e4f19c3a52")
         rows = connection.exec_driver_sql(
             "SELECT username, password_hash FROM app_user ORDER BY id"
         ).all()
@@ -212,4 +212,35 @@ def test_digit_teacher_logins_become_names(tmp_path):
         ("teacher", "hash4"),
         ("1", "hash5"),
         ("222", "hash6"),
+    ]
+
+
+def test_teacher_logins_lose_dots_and_spaces(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    config = Config(str(ALEMBIC_INI))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "b7e4f19c3a52")
+        people = [
+            (1, "Ханкишиева Н.Р.", "teacher"),
+            (2, "Ботаева Л.Б.2", "teacher"),
+            (3, "Петров П.", "teacher"),
+            (4, "ПетровП", "teacher"),  # компактный логин уже занят – первая остаётся
+            (5, "Иванов Иван Иванович", "student"),
+            (6, "admin", "admin"),
+        ]
+        for user_id, username, role in people:
+            connection.exec_driver_sql(
+                "INSERT INTO app_user (id, username, password_hash, role) VALUES (?, ?, ?, ?)",
+                (user_id, username, f"hash{user_id}", role),
+            )
+        command.upgrade(config, "head")
+        rows = connection.exec_driver_sql("SELECT username FROM app_user ORDER BY id").all()
+    assert [r[0] for r in rows] == [
+        "ХанкишиеваНР",
+        "БотаеваЛБ2",
+        "Петров П.",
+        "ПетровП",
+        "Иванов Иван Иванович",
+        "admin",
     ]

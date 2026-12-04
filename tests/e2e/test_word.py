@@ -24,10 +24,10 @@ def test_fund_and_test_documents(new_page):
     page.click("nav >> text=Банк вопросов")
     expect(page.locator("text=Выберите дисциплину, чтобы выгрузить")).to_be_visible()
     page.get_by_label("Дисциплина", exact=True).select_option(label="Операционные системы")
-    name, doc = downloaded(page, "ФОМ дисциплины (Word)")
+    name, doc = downloaded(page, "Выгрузить ФОМ (Word)")
     assert name == "ФОМ – Операционные системы.docx"
     assert doc.paragraphs[0].text == "Фонд оценочных материалов дисциплины"
-    name, _ = downloaded(page, "ФОМ с ответами (Word)")
+    name, _ = downloaded(page, "Выгрузить ФОМ с ответами (Word)")
     assert name == "ФОМ – Операционные системы – ключ.docx"
 
     assign_new_test(page, "Контрольная", ["ОПК-5"], per_competency=5)

@@ -23,8 +23,8 @@ export const adminQuestions = withDirection("Банк вопросов", async (
 
 // Ссылки «ФОМ дисциплины» и «ФОМ с ответами»; update(id) – для выбранной дисциплины.
 function fundLinks(fundUrl) {
-  const blank = h("a", { class: "button", download: "" }, "ФОМ дисциплины (Word)");
-  const key = h("a", { class: "button", download: "" }, "ФОМ с ответами (Word)");
+  const blank = h("a", { class: "button", download: "" }, "Выгрузить ФОМ (Word)");
+  const key = h("a", { class: "button", download: "" }, "Выгрузить ФОМ с ответами (Word)");
   const hint = h("span", { class: "muted small" }, "Выберите дисциплину, чтобы выгрузить её ФОМ в Word.");
   return {
     el: h("div", { class: "row mt-m" }, blank, key, hint),
@@ -81,6 +81,7 @@ function questionForm(q, { competencies, disciplines, lockedDiscipline, defaults
   const difficulty = h("select", { "aria-label": "Уровень сложности" },
     Object.entries(DIFFICULTIES).map(([v, label]) => h("option", { value: v }, label)));
   const editor = optionsEditor(locked);
+  const scenario = h("textarea", { rows: 2, maxlength: 2000, placeholder: "Например: «Ответ – двузначное число, записанное цифрами»" });
 
   if (q) {
     competency.value = String(q.competency_id);
@@ -88,6 +89,7 @@ function questionForm(q, { competencies, disciplines, lockedDiscipline, defaults
     text.value = q.text;
     kind.value = q.kind;
     difficulty.value = q.difficulty;
+    scenario.value = q.scenario || "";
   } else {
     if (defaults.competency) competency.value = defaults.competency;
     if (defaults.discipline) discipline.value = defaults.discipline;
@@ -109,6 +111,7 @@ function questionForm(q, { competencies, disciplines, lockedDiscipline, defaults
         text: text.value.trim(),
         kind: kind.value,
         difficulty: difficulty.value,
+        scenario: scenario.value.trim() || null,
         options: editor.read(),
       };
       if (q) await api(`/questions/${q.id}`, { method: "PUT", body });
@@ -130,6 +133,9 @@ function questionForm(q, { competencies, disciplines, lockedDiscipline, defaults
     lockedDiscipline ? null : [h("label", {}, "Дисциплина"), discipline],
     h("label", {}, "Текст задания"), text,
     editor.el,
+    h("label", {}, "Сценарий выполнения (необязательно)"),
+    h("p", { class: "muted small mt-0" }, "Как записать ответ – студент видит это над полем ответа. Пусто – стандартная подсказка для типа задания."),
+    scenario,
     h("div", { class: "row mt-l" },
       h("button", { class: "primary" }, "Сохранить"),
       h("button", { type: "button", onclick: onCancel }, "Отмена"),
@@ -293,6 +299,24 @@ function optionsEditor(locked) {
         "Засчитывается совпадение с любым из них. Регистр, «ё/е», кавычки и точка в конце не важны.",
         row, q ? q.options : [{}], "+ ещё вариант ответа");
       read = () => [...box.children].map((r) => ({ ...idOf(r), text: r.querySelector("input").value.trim() }));
+      return nodes;
+    },
+    single(q) {
+      const name = `right-${Math.random().toString(36).slice(2)}`;
+      const row = (o = {}) => {
+        const radio = h("input", { type: "radio", name, checked: Boolean(o.is_correct), disabled: locked, "aria-label": "Верный вариант", title: "Верный вариант" });
+        const r = h("div", { class: "option-row" }, radio, textInput(o.text, "Вариант ответа"));
+        r.append(removeButton(r) || "");
+        return withId(r, o);
+      };
+      const { box, nodes } = list("Варианты ответа (отметьте верный)",
+        "Верный ровно один. Студенту варианты показываются вперемешку.",
+        row, q ? q.options : [{ is_correct: true }, {}, {}, {}], "+ вариант");
+      read = () => [...box.children].map((r) => ({
+        ...idOf(r),
+        text: r.querySelector("input[type=text]").value.trim(),
+        is_correct: r.querySelector("input[type=radio]").checked,
+      }));
       return nodes;
     },
     sequence(q) {

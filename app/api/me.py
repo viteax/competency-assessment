@@ -58,6 +58,12 @@ def my_labor_functions(student: CurrentStudent, session: SessionDep):
     return reports.labor_function_report(session, student.id)
 
 
+@router.get("/reports/glossary", response_model=list[schemas.GlossaryCompetency])
+def my_glossary(student: CurrentStudent, session: SessionDep):
+    """Расшифровка компетенций моего учебного плана."""
+    return reports.competency_glossary(session, student.id)
+
+
 @router.get("/reports/profile", response_model=schemas.Profile)
 def my_profile(student: CurrentStudent, session: SessionDep):
     """Мои уровни по компетенциям и трудовым функциям – для «розы ветров»."""

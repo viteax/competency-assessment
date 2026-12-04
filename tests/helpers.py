@@ -23,6 +23,10 @@ def answer_for(question: dict, correct: bool = True) -> dict:
         case "sequence":
             order = [o["id"] for o in options]
             return {"order": order if correct else order[::-1]}
+        case "single":
+            right = next(o["id"] for o in options if o["is_correct"])
+            wrong = next(o["id"] for o in options if not o["is_correct"])
+            return {"choice": right if correct else wrong}
         case "matching":
             pairs = {o["id"]: o["match_id"] for o in options if o["match_id"]}
             if not correct:

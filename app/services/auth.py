@@ -2,9 +2,10 @@
 
 import math
 import secrets
+import threading
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
 from app import models, schemas
@@ -120,21 +121,39 @@ def find_user(session: Session, login: str) -> models.User | None:
     """Учётка по логину. Студенты входят по ФИО – его сравниваем без учёта регистра, «ё/е»
     и лишних пробелов (в Python: lower() в SQLite не работает с кириллицей)."""
     user = session.scalar(select(models.User).where(models.User.username == login))
-    if user is not None or " " not in login.strip():
+    if user is not None:
         return user
-    key = " ".join(login.casefold().replace("ё", "е").split())
-    candidates = session.scalars(select(models.User).where(models.User.role == models.Role.STUDENT))
-    student = next(
-        (u for u in candidates if " ".join(u.username.casefold().replace("ё", "е").split()) == key),
-        None,
-    )
-    if student is not None:
-        return student
-    # Преподаватели входят по фамилии и инициалам: точки и пробелы в них пишут по-разному.
+    if " " in login.strip():
+        student = _student_by_name(session, login)
+        if student is not None:
+            return student
+    # Преподаватели входят по фамилии и инициалам: точки, пробелы и регистр пишут по-разному
+    # («ИвановИИ», «Иванов И.И.», «ивановии»).
     key = login_key(login)
     teachers = session.scalars(select(models.User).where(models.User.role == models.Role.TEACHER))
     matches = [u for u in teachers if login_key(u.username) == key]
     return matches[0] if len(matches) == 1 else None  # из нескольких не угадываем
+
+
+def _student_by_name(session: Session, login: str) -> models.User | None:
+    key = " ".join(login.casefold().replace("ё", "е").split())
+    candidates = session.scalars(select(models.User).where(models.User.role == models.Role.STUDENT))
+    return next(
+        (u for u in candidates if " ".join(u.username.casefold().replace("ё", "е").split()) == key),
+        None,
+    )
+
+
+# Учётки сотрудников создаются по очереди: два одновременных запроса с одним ФИО (повторная
+# отправка формы при медленном ответе) иначе оба проходят проверку на дубль. Блокировка
+# процесса – для одного воркера и SQLite, блокировка PostgreSQL до конца транзакции – между
+# воркерами.
+_staff_lock = threading.Lock()
+
+
+def _lock_staff_accounts(session: Session) -> None:
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(text("SELECT pg_advisory_xact_lock(hashtext('staff-accounts'))"))
 
 
 def ensure_new_staff_name(session: Session, full_name: str) -> None:
@@ -154,6 +173,12 @@ def ensure_new_staff_name(session: Session, full_name: str) -> None:
 def create_teachers(session: Session, full_names: list[str]) -> schemas.TeachersResult:
     """Учётки по списку ФИО; логин – из фамилии и инициалов. Пароль показывается один раз и
     нужно сменить его при первом входе. Строка с ошибкой пропускается, остальные создаются."""
+    with _staff_lock:
+        _lock_staff_accounts(session)
+        return _create_teachers(session, full_names)
+
+
+def _create_teachers(session: Session, full_names: list[str]) -> schemas.TeachersResult:
     result = schemas.TeachersResult()
     taken: set[str] = set()
     for name in filter(None, (" ".join(n.split()) for n in full_names)):

@@ -18,6 +18,9 @@ class TestCreate(BaseModel):
     # Вопросы берутся только из этих дисциплин; пусто – из любых.
     discipline_ids: list[int] = []
     questions_per_competency: int = Field(default=5, ge=1, le=50)
+    # Сколько вопросов каждого типа на компетенцию (например, 2 на соответствие и 2 на
+    # последовательность); остальные – из типов, которых здесь нет. Пусто – любые типы.
+    kind_counts: dict[QuestionKind, Annotated[int, Field(ge=0, le=50)]] = {}
     semester: int | None = Field(default=None, ge=1, le=12)
     # Сколько вариантов собрать (обычно – по числу студентов группы). Не задано – столько
     # непересекающихся вариантов, на сколько хватает вопросов.
@@ -118,6 +121,7 @@ class StudentQuestionOut(BaseModel):
     id: int
     text: str
     kind: QuestionKind
+    scenario: str | None = None  # как записать ответ (из ФОС); пусто – подсказка по типу
     options: list[StudentOptionOut]  # варианты / элементы / левый столбец
     right: list[StudentOptionOut] = []  # правый столбец задания на соответствие
 
@@ -133,6 +137,7 @@ class AnswerIn(BaseModel):
     text: str | None = Field(default=None, max_length=500)  # open
     order: list[int] | None = None  # sequence: id элементов по порядку
     pairs: dict[int, int] | None = None  # matching: id левого → id правого
+    choice: int | None = None  # single: id выбранного варианта
 
 
 class AttemptSubmit(BaseModel):

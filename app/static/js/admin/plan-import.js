@@ -131,7 +131,7 @@ export async function previewPlan(file, slot) {
           })
         : null,
       h("p", { class: "muted" },
-        [d.profile ? `Программа: ${d.profile}. ` : "", d.year ? `Год плана: ${d.year}. ` : ""].join(""),
+        [d.profile ? `Программа: ${d.profile}. ` : "", d.year ? `Год разработки: ${d.year}. ` : ""].join(""),
         d.id ? "Такой учебный план уже есть – файл дополнит его справочники." : "Будет создан новый учебный план."),
       summary(p),
       p.warnings.map((w) => h("p", { class: "error" }, w)),

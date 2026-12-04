@@ -31,7 +31,11 @@ from app.services import fund, reports
 from app.services.common import code_key, get_or_404
 
 PASS_SHARE = 0.7  # «выполнивших 70% и более заданий диагностической работы»
-CLOSED = {models.QuestionKind.MATCHING, models.QuestionKind.SEQUENCE}
+CLOSED = {
+    models.QuestionKind.MATCHING,
+    models.QuestionKind.SEQUENCE,
+    models.QuestionKind.SINGLE,
+}
 
 # Колонки таблицы формы (ширина в твипах – как в образце кафедры).
 WIDTHS = [671, 1926, 1134, 1559, 1007, 1545, 2976, 907, 1361, 1574]

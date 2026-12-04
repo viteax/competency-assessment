@@ -240,14 +240,14 @@ def _bulk(admin: TestClient, *names: str) -> dict:
 
 
 def test_teacher_login_is_surname_and_initials():
-    assert teacher_login("Ханкишиева Наиля Рамизовна") == "Ханкишиева Н.Р."
-    assert teacher_login("  Иванов   Иван ") == "Иванов И."
+    assert teacher_login("Ханкишиева Наиля Рамизовна") == "ХанкишиеваНР"
+    assert teacher_login("  Иванов   Иван ") == "ИвановИ"
     assert teacher_login("Иванов") == "Иванов"
 
 
 def test_bulk_creates_accounts_with_passwords(admin: TestClient):
     result = _bulk(admin, "Сидоров Иван Иванович", "", "   ", "  Петров   Пётр ")
-    assert [t["username"] for t in result["created"]] == ["Сидоров И.И.", "Петров П."]
+    assert [t["username"] for t in result["created"]] == ["СидоровИИ", "ПетровП"]
     assert [t["full_name"] for t in result["created"]] == ["Сидоров Иван Иванович", "Петров Пётр"]
     assert all(len(t["password"]) >= 8 for t in result["created"])
     assert result["skipped"] == []
@@ -256,14 +256,14 @@ def test_bulk_creates_accounts_with_passwords(admin: TestClient):
 def test_bulk_password_must_be_changed(admin: TestClient):
     _bulk(admin, "Сидоров Иван Иванович")
     users = {u["username"]: u for u in admin.get("/users").json()}
-    assert users["Сидоров И.И."]["must_change_password"] is True
-    assert users["Сидоров И.И."]["role"] == "teacher"
+    assert users["СидоровИИ"]["must_change_password"] is True
+    assert users["СидоровИИ"]["role"] == "teacher"
 
 
 def test_bulk_skips_duplicates_and_keeps_the_rest(admin: TestClient):
     _bulk(admin, "Сидоров Иван Иванович")
     result = _bulk(admin, "сидоров  иван ИВАНОВИЧ", "Новиков Олег", "Новиков Олег", "Лебедев Ян")
-    assert [t["username"] for t in result["created"]] == ["Новиков О.", "Лебедев Я."]
+    assert [t["username"] for t in result["created"]] == ["НовиковО", "ЛебедевЯ"]
     assert [s["full_name"] for s in result["skipped"]] == ["сидоров иван ИВАНОВИЧ", "Новиков Олег"]
     assert all(s["reason"] for s in result["skipped"])
 
@@ -271,16 +271,16 @@ def test_bulk_skips_duplicates_and_keeps_the_rest(admin: TestClient):
 def test_bulk_namesakes_get_a_number(admin: TestClient):
     result = _bulk(admin, "Иванов Иван Ильич", "Иванов Игорь Ильич", "Иванов Илья Игоревич")
     assert [t["username"] for t in result["created"]] == [
-        "Иванов И.И.",
-        "Иванов И.И.2",
-        "Иванов И.И.3",
+        "ИвановИИ",
+        "ИвановИИ2",
+        "ИвановИИ3",
     ]
 
 
 def test_bulk_skips_too_short_name(admin: TestClient):
     result = _bulk(admin, "Ян", "Новиков Олег")
     assert [s["full_name"] for s in result["skipped"]] == ["Ян"]
-    assert [t["username"] for t in result["created"]] == ["Новиков О."]
+    assert [t["username"] for t in result["created"]] == ["НовиковО"]
 
 
 def test_bulk_requires_admin(student: TestClient):
@@ -295,7 +295,15 @@ def test_bulk_limits_list_size(admin: TestClient):
 
 @pytest.mark.parametrize(
     "typed",
-    ["Ханкишиева Н.Р.", "ханкишиева н.р.", "Ханкишиева Н. Р.", "ханкишиева нр", " Ханкишиева  НР "],
+    [
+        "ХанкишиеваНР",
+        "ханкишиеванр",
+        "Ханкишиева Н.Р.",
+        "ханкишиева н.р.",
+        "Ханкишиева Н. Р.",
+        "ханкишиева нр",
+        " Ханкишиева  НР ",
+    ],
 )
 def test_teacher_logs_in_with_any_spelling(admin: TestClient, client: TestClient, typed: str):
     [created] = _bulk(admin, "Ханкишиева Наиля Рамизовна")["created"]
@@ -305,15 +313,15 @@ def test_teacher_logs_in_with_any_spelling(admin: TestClient, client: TestClient
 
 def test_yo_in_teacher_login(admin: TestClient, client: TestClient):
     [created] = _bulk(admin, "Семёнов Пётр")["created"]
-    assert created["username"] == "Семёнов П."
+    assert created["username"] == "СемёновП"
     data = {"username": "семенов п", "password": created["password"]}
     assert client.post("/auth/token", data=data).status_code == 200
 
 
-def test_login_without_space_stays_exact(admin: TestClient, client: TestClient):
+def test_login_without_space_ignores_case(admin: TestClient, client: TestClient):
     [created] = _bulk(admin, "Новиков Олег")["created"]
-    data = {"username": "новиковО", "password": created["password"]}
-    assert client.post("/auth/token", data=data).status_code == 401
+    data = {"username": "новиково", "password": created["password"]}
+    assert client.post("/auth/token", data=data).status_code == 200
 
 
 def test_slowdown_ignores_spelling_of_teacher_login(admin: TestClient, client: TestClient):
@@ -343,7 +351,7 @@ def test_login_similar_to_existing_key_gets_a_number(admin: TestClient):
     }
     assert admin.post("/users", json=body).status_code == 201
     [created] = _bulk(admin, "Иванов Илья Ильич")["created"]
-    assert created["username"] == "Иванов И.И.2"
+    assert created["username"] == "ИвановИИ2"
 
 
 def test_ambiguous_loose_login_finds_nobody(admin: TestClient, client: TestClient):
