@@ -94,6 +94,8 @@ def guess_mapping(headers: list[str]) -> Mapping:
     for index, header in enumerate(headers):
         h = re.sub(r"\s+", " ", header.lower()).strip()
         for field, rule in _HEADER_RULES:
+            if field == "group" and "глобальн" in h:
+                continue  # «Глобальные группы» Moodle – потоки СДО, а не академическая группа
             if mapping[field] is None and rule.search(h):
                 mapping[field] = index
                 break

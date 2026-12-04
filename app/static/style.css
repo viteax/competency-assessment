@@ -284,3 +284,7 @@ details.card .card { border: none; padding: 0; margin: 12px 0 0; }
 .plan-tree .chips { display: inline-flex; vertical-align: middle; }
 /* Текст задания из нескольких абзацев (например, загруженный из ФОС) – с переносами строк. */
 .pre-line, .question p { white-space: pre-line; }
+
+/* Расшифровка компетенций у студента */
+.glossary { display: grid; gap: 12px; }
+.glossary-item ul { margin: 4px 0; padding-left: 20px; }

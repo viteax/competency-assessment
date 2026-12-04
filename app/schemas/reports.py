@@ -49,6 +49,17 @@ class GeneralLaborFunctionResult(BaseModel):
     covered: bool
 
 
+class GlossaryCompetency(BaseModel):
+    """Расшифровка компетенции учебного плана студента: формулировка, индикаторы и трудовые
+    функции профстандарта, к которым она относится."""
+
+    code: str
+    kind: str
+    description: str
+    indicators: list[str] = []  # «УК-1.1 Анализирует …»
+    labor_functions: list[str] = []  # «06.001 · D/03.6 Разработка …»
+
+
 class StudentCompetencyReport(BaseModel):
     student_id: int
     full_name: str

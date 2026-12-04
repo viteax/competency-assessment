@@ -295,7 +295,15 @@ def test_bulk_limits_list_size(admin: TestClient):
 
 @pytest.mark.parametrize(
     "typed",
-    ["ХанкишиеваНР", "ханкишиеванр", "Ханкишиева Н.Р.", "ханкишиева н.р.", "Ханкишиева Н. Р.", "ханкишиева нр", " Ханкишиева  НР "],
+    [
+        "ХанкишиеваНР",
+        "ханкишиеванр",
+        "Ханкишиева Н.Р.",
+        "ханкишиева н.р.",
+        "Ханкишиева Н. Р.",
+        "ханкишиева нр",
+        " Ханкишиева  НР ",
+    ],
 )
 def test_teacher_logs_in_with_any_spelling(admin: TestClient, client: TestClient, typed: str):
     [created] = _bulk(admin, "Ханкишиева Наиля Рамизовна")["created"]

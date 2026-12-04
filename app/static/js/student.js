@@ -252,10 +252,11 @@ function laborSummary(labor) {
 }
 
 export async function studentResults(render) {
-  const [report, labor, profile] = await Promise.all([
+  const [report, labor, profile, glossary] = await Promise.all([
     api("/me/reports/competencies"),
     api("/me/reports/labor-functions"),
     api("/me/reports/profile"),
+    api("/me/reports/glossary"),
   ]);
   const correct = report.competencies.reduce((sum, c) => sum + c.correct, 0);
   const total = report.competencies.reduce((sum, c) => sum + c.total, 0);
@@ -269,10 +270,28 @@ export async function studentResults(render) {
     ),
     report.competencies.length ? laborSummary(labor) : null,
     report.competencies.length ? profileCharts(profile, "мои результаты") : null,
+    glossary.length ? glossaryView(glossary) : null,
     report.competencies.length
       ? h("details", { class: "card" },
-          h("summary", {}, "Подробно: трудовые функции профстандарта и нужные для них компетенции"),
+          h("summary", {}, "Расшифровка трудовых функций: какие компетенции нужны для каждой"),
           h("div", { class: "mt-m" }, laborFunctionsView(labor)))
       : null,
+  );
+}
+
+// Справочник компетенций учебного плана: что стоит за кодом в результатах.
+function glossaryView(glossary) {
+  return h("details", { class: "card" },
+    h("summary", {}, "Расшифровка компетенций"),
+    h("div", { class: "glossary mt-m" },
+      glossary.map((c) => h("div", { class: "glossary-item" },
+        h("p", { class: "m-0" }, h("strong", {}, c.code), ` – ${c.description}`),
+        c.indicators.length
+          ? h("ul", { class: "small" }, c.indicators.map((i) => h("li", {}, i)))
+          : null,
+        c.labor_functions.length
+          ? h("p", { class: "muted small m-0" }, "Трудовые функции: ", c.labor_functions.join("; "))
+          : null,
+      ))),
   );
 }

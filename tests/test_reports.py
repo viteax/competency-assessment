@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
+from app.services.common import code_key
 from tests.helpers import assign, correct_answers
 
 
@@ -60,3 +61,12 @@ def test_mastery_threshold_setting(admin: TestClient, student: TestClient):
     assert admin.put("/settings", json={"mastery_threshold": 0}).status_code == 422
     assert admin.put("/settings", json={"mastery_threshold": 1.5}).status_code == 422
     assert student.get("/settings").status_code == 403
+
+
+def test_student_reads_glossary_of_own_plan(student: TestClient):
+    glossary = student.get("/me/reports/glossary").json()
+    codes = [c["code"] for c in glossary]
+    assert "ОПК-5" in codes and codes == sorted(codes, key=code_key)
+    pk1 = next(c for c in glossary if c["code"] == "ПК-1")
+    assert pk1["description"]
+    assert any("A/02.3" in f for f in pk1["labor_functions"])

@@ -304,3 +304,34 @@ def labor_function_report(
             )
         )
     return report
+
+
+def competency_glossary(session: Session, student_id: int) -> list[schemas.GlossaryCompetency]:
+    """Все компетенции учебного плана студента с формулировками, индикаторами и ТФ – чтобы
+    студент мог прочитать, что стоит за кодом в результатах."""
+    direction_id = get_or_404(session, models.Student, student_id).group.direction_id
+    competencies = session.scalars(
+        select(models.Competency)
+        .where(models.Competency.direction_id == direction_id)
+        .options(
+            selectinload(models.Competency.indicators),
+            selectinload(models.Competency.labor_functions)
+            .selectinload(models.LaborFunction.general_function)
+            .selectinload(models.GeneralLaborFunction.standard),
+        )
+    )
+    return [
+        schemas.GlossaryCompetency(
+            code=c.code,
+            kind=c.kind,
+            description=c.description,
+            indicators=[
+                f"{i.code} {i.description}"
+                for i in sorted(c.indicators, key=lambda i: code_key(i.code))
+            ],
+            labor_functions=sorted(
+                f"{f.general_function.standard.code} · {f.code} {f.name}" for f in c.labor_functions
+            ),
+        )
+        for c in sorted(competencies, key=lambda c: code_key(c.code))
+    ]

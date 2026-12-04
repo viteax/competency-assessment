@@ -283,3 +283,8 @@ def test_new_group_goes_to_selected_plan_of_the_code(admin: TestClient):
     assert result.status_code == 200, result.text
     groups = {g["name"]: g["direction_id"] for g in admin.get("/groups").json()}
     assert groups["ПИ-26"] == second["id"]
+
+
+def test_global_groups_of_moodle_are_not_the_group():
+    mapping = guess_mapping(["Фамилия", "Имя", "Глобальные группы", "Группа"])
+    assert mapping["group"] == 3
