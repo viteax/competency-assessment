@@ -30,16 +30,18 @@ def test_admin_lands_on_home_with_key_facts(admin_page: Page):
 
 
 def test_menu_is_short_and_in_work_order(admin_page: Page):
-    items = admin_page.locator("nav button").all_inner_texts()
-    assert items == [
-        "Главная",
-        "Подготовка",
-        "Банк вопросов",
-        "Тесты",
-        "Результаты",
-        "Люди",
-        "Настройки",
-    ]
+    # to_have_text ждёт отрисовки меню, all_inner_texts() – нет (падало в CI).
+    expect(admin_page.locator("nav button")).to_have_text(
+        [
+            "Главная",
+            "Подготовка",
+            "Банк вопросов",
+            "Тесты",
+            "Результаты",
+            "Люди",
+            "Настройки",
+        ]
+    )
 
 
 def test_clicking_open_tab_keeps_typed_text(admin_page: Page):
