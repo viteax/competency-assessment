@@ -60,6 +60,16 @@ uv run python -m scripts.release 2.0.1             # выпуск: версия 
 Миграции проверять и на PostgreSQL: `pg_ctlcluster 16 main start`, база `migcheck`,
 `upgrade head` → `check` → `downgrade` → `upgrade`.
 
+## Pyright
+Плагин pyright-lsp даёт диагностику типов после правок. Нужен установленный Pyright
+(`npm install -g pyright` или `pipx install pyright`); настройки – в `pyproject.toml`,
+раздел `[tool.pyright]`, режим `basic`.
+- Ошибки Pyright в изменённых строках исправлять до запуска тестов.
+- Старые предупреждения в нетронутом коде не чинить без просьбы – особенно ложные
+  срабатывания на SQLAlchemy и pydantic.
+- Режим не ужесточать и `# type: ignore` не ставить без объяснения в комментарии.
+- Для поиска определений и вызовов – LSP, а не grep по всему проекту.
+
 ## CI (`.github/workflows/ci.yml`)
 Джобы: test, e2e, frontend (ESLint + npm audit), audit (pip-audit), migrations (PostgreSQL),
 docker. Перед пушем прогнать локально юнит-тесты, e2e, ruff и ESLint.
