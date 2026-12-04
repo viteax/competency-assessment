@@ -225,14 +225,14 @@ export const CATALOGS = {
         ["Код", (r) => r.code],
         ["Название", (r) => r.name],
         ["Программа", (r) => r.profile || "–"],
-        ["Год плана", (r) => r.plan_year ?? "–"],
+        ["Год разработки", (r) => r.plan_year ?? "–"],
         ["Годы набора", (r) => r.intake_years.join(", ") || "–"],
       ],
       fields: [
         { name: "code", label: "Код" },
         { name: "name", label: "Название" },
         { name: "profile", label: "Программа (необязательно)", required: false },
-        { name: "plan_year", label: "Год плана (необязательно)", type: "number", min: 1990, max: 2100, required: false, placeholder: "например, 2025" },
+        { name: "plan_year", label: "Год разработки плана (необязательно)", type: "number", min: 1990, max: 2100, required: false, placeholder: "например, 2025" },
       ],
       toForm: (r) => r,
       create: (d) => api("/directions", { method: "POST", body: d }).then(refreshDirectionBar),
@@ -389,7 +389,7 @@ export const CATALOGS = {
       },
         h("h2", {}, "Добавить преподавателей"),
         h("label", {}, "ФИО, по одному на строку"), names,
-        h("p", { class: "muted small" }, "Логин система составит сама из фамилии и инициалов, например «Иванов И.И.»."),
+        h("p", { class: "muted small" }, "Логин система составит сама из фамилии и инициалов, без точек и пробелов, например «ИвановИИ». Вход принимает и «Иванов И.И.»."),
         h("div", { class: "mt-l" }, h("button", { class: "primary" }, "Добавить")),
       ),
     );
@@ -423,7 +423,7 @@ export const CATALOGS = {
         { name: "first_semester", label: "Первый семестр", type: "number", min: 1, max: 12 },
         { name: "last_semester", label: "Последний семестр", type: "number", min: 1, max: 12 },
         { name: "teacher_id", label: "Преподаватель – разрабатывает тестовые вопросы", type: "select", required: false, empty: "– не закреплена –", options: teachers.map((t) => [t.id, t.full_name || t.username]) },
-        { name: "quotas", label: "Сколько тестовых вопросов разработать по каждой компетенции", type: "quotas" },
+        { name: "quotas", label: "Количество заданий: сколько тестовых вопросов разработать по каждой компетенции дисциплины", type: "quotas" },
       ],
       onForm(inputs) {
         const box = inputs.quotas;
@@ -435,9 +435,10 @@ export const CATALOGS = {
             : d.competency_ids.map((id) => {
                 const c = comps.get(id);
                 const value = current.get(id) ?? box.initial.get(id) ?? "";
+                // Число – первым и с рамкой: справа после длинной формулировки его не замечали.
                 return h("label", { class: "quota-row" },
-                  h("span", {}, h("strong", {}, c.code), ` – ${c.description}`),
-                  h("input", { type: "number", min: 0, max: 200, value, "data-competency": id, "aria-label": `Вопросов по ${c.code}`, placeholder: "0" }));
+                  h("input", { type: "number", min: 0, max: 200, value, "data-competency": id, "aria-label": `Вопросов по ${c.code}`, placeholder: "0" }),
+                  h("span", {}, h("strong", {}, c.code), ` – ${c.description}`));
               }));
         }
         inputs.discipline_id.addEventListener("change", draw);
@@ -523,7 +524,7 @@ export const CATALOGS = {
     });
   },
 
-  async "Настройки"() {
+  async "Параметры оценки"() {
     const current = await api("/settings");
     const err = errorBox();
     const ok = h("div", { class: "success" });

@@ -215,7 +215,7 @@ code { font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
 .quota-grid { display: grid; gap: 6px; }
 .quota-row { display: flex; align-items: center; gap: 10px; font-weight: 400; margin: 0; }
 .quota-row span { flex: 1; }
-.quota-row input { max-width: 90px; }
+.quota-row input { max-width: 80px; flex: none; border: 2px solid var(--accent); font-weight: 600; }
 
 /* Прогресс преподавателя */
 .progress-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }

@@ -84,7 +84,7 @@ export const adminGroupResults = withDirection("Результаты", async (re
     radarHint.hidden = true;
     fill(out,
       h("p", { class: "muted small mt-0" },
-        `«N из M» – верных ответов из заданных. Зелёным – компетенция сформирована (от ${Math.round(settings.mastery_threshold * 100)}% верных; порог меняется в «Система → Настройки»).`),
+        `«N из M» – верных ответов из заданных. Зелёным – компетенция сформирована (от ${Math.round(settings.mastery_threshold * 100)}% верных; порог меняется в «Настройки → Параметры оценки»).`),
       h("table", {},
         h("tr", {}, h("th", {}, "Студент"), h("th", {}, "Дата"), codes.map((c) => h("th", {}, c))),
         report.students.map((s) => {

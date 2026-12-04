@@ -19,7 +19,7 @@ const ADMIN_MENU = [
   ["Тесты", testsPage, "tests"],
   ["Результаты", adminGroupResults, "results"],
   ["Люди", peoplePage, "people"],
-  ["Система", systemPage, "system"],
+  ["Настройки", systemPage, "system"],
 ];
 
 const TEACHER_MENU = [["Мои дисциплины", teacherDisciplines, "disciplines"]];

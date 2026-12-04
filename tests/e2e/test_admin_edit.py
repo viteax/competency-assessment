@@ -100,7 +100,7 @@ def test_mastery_threshold_setting(admin_page: Page):
     logout(page)
     login(page, "admin", "admin123")
 
-    open_section(page, "Система", "Настройки")
+    open_section(page, "Настройки", "Параметры оценки")
     field = page.locator("form input[type=number]")
     expect(field).to_have_value("60")
     field.fill("75")
@@ -110,5 +110,5 @@ def test_mastery_threshold_setting(admin_page: Page):
     open_section(page, "Результаты")
     expect(page.locator("text=компетенция сформирована (от 75% верных")).to_be_visible()
     page.reload()
-    open_section(page, "Система", "Настройки")
+    open_section(page, "Настройки", "Параметры оценки")
     expect(page.locator("form input[type=number]")).to_have_value("75")

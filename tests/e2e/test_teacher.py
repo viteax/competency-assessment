@@ -19,7 +19,7 @@ def test_teacher_composes_questions(new_page):
     expect(page.locator("nav button")).to_have_count(1)  # только «Мои дисциплины»
 
     with page.expect_download() as download:
-        card.locator("a:text-is('ФОМ с ответами (Word)')").click()
+        card.locator("a:text-is('Выгрузить ФОМ с ответами (Word)')").click()
     assert download.value.suggested_filename == "ФОМ – Технологии программирования – ключ.docx"
 
     card.locator("button:text-is('Составлять вопросы')").click()

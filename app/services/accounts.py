@@ -50,10 +50,10 @@ def unique_username(session: Session, base: str, taken: set[str]) -> str:
 
 
 def teacher_login(full_name: str) -> str:
-    """Логин преподавателя – фамилия и инициалы: «Ханкишиева Н.Р.»."""
+    """Логин преподавателя – фамилия и инициалы без точек и пробелов, как в 1С ТУСУР:
+    «ХанкишиеваНР». С телефона не нужно переключаться на точки."""
     surname, *rest = full_name.split()
-    initials = "".join(f"{p[0].upper()}." for p in rest[:2])
-    return f"{surname} {initials}".strip()
+    return surname + "".join(p[0].upper() for p in rest[:2])
 
 
 def login_key(login: str) -> str:
@@ -62,7 +62,7 @@ def login_key(login: str) -> str:
 
 
 def unique_teacher_login(session: Session, full_name: str, taken: set[str]) -> str:
-    """Свободный логин: «Иванов И.И.», «Иванов И.И.2»… Сравнение по login_key, чтобы при входе
+    """Свободный логин: «ИвановИИ», «ИвановИИ2»… Сравнение по login_key, чтобы при входе
     логин находился однозначно. `taken` – ключи выданных в этой операции."""
     base = teacher_login(full_name)
     keys = taken | {

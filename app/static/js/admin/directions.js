@@ -47,7 +47,7 @@ export function directionPicker(directions, current, onChange) {
 let bar = null; // элемент шапки, куда рисуется выбор направления
 let onSwitch = () => {};
 
-export const NO_DIRECTION = "Сначала загрузите учебный план в «Подготовка → Загрузить документ» или добавьте его в «Система → Учебные планы»: компетенции, дисциплины, группы и тесты привязаны к плану.";
+export const NO_DIRECTION = "Сначала загрузите учебный план в «Подготовка → Загрузить документ» или добавьте его в «Настройки → Учебные планы»: компетенции, дисциплины, группы и тесты привязаны к плану.";
 
 export async function activeDirection() {
   return currentDirection(await api("/directions"));

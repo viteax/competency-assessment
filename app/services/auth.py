@@ -121,21 +121,27 @@ def find_user(session: Session, login: str) -> models.User | None:
     """Учётка по логину. Студенты входят по ФИО – его сравниваем без учёта регистра, «ё/е»
     и лишних пробелов (в Python: lower() в SQLite не работает с кириллицей)."""
     user = session.scalar(select(models.User).where(models.User.username == login))
-    if user is not None or " " not in login.strip():
+    if user is not None:
         return user
-    key = " ".join(login.casefold().replace("ё", "е").split())
-    candidates = session.scalars(select(models.User).where(models.User.role == models.Role.STUDENT))
-    student = next(
-        (u for u in candidates if " ".join(u.username.casefold().replace("ё", "е").split()) == key),
-        None,
-    )
-    if student is not None:
-        return student
-    # Преподаватели входят по фамилии и инициалам: точки и пробелы в них пишут по-разному.
+    if " " in login.strip():
+        student = _student_by_name(session, login)
+        if student is not None:
+            return student
+    # Преподаватели входят по фамилии и инициалам: точки, пробелы и регистр пишут по-разному
+    # («ИвановИИ», «Иванов И.И.», «ивановии»).
     key = login_key(login)
     teachers = session.scalars(select(models.User).where(models.User.role == models.Role.TEACHER))
     matches = [u for u in teachers if login_key(u.username) == key]
     return matches[0] if len(matches) == 1 else None  # из нескольких не угадываем
+
+
+def _student_by_name(session: Session, login: str) -> models.User | None:
+    key = " ".join(login.casefold().replace("ё", "е").split())
+    candidates = session.scalars(select(models.User).where(models.User.role == models.Role.STUDENT))
+    return next(
+        (u for u in candidates if " ".join(u.username.casefold().replace("ё", "е").split()) == key),
+        None,
+    )
 
 
 # Учётки сотрудников создаются по очереди: два одновременных запроса с одним ФИО (повторная

@@ -23,8 +23,8 @@ export const adminQuestions = withDirection("Банк вопросов", async (
 
 // Ссылки «ФОМ дисциплины» и «ФОМ с ответами»; update(id) – для выбранной дисциплины.
 function fundLinks(fundUrl) {
-  const blank = h("a", { class: "button", download: "" }, "ФОМ дисциплины (Word)");
-  const key = h("a", { class: "button", download: "" }, "ФОМ с ответами (Word)");
+  const blank = h("a", { class: "button", download: "" }, "Выгрузить ФОМ (Word)");
+  const key = h("a", { class: "button", download: "" }, "Выгрузить ФОМ с ответами (Word)");
   const hint = h("span", { class: "muted small" }, "Выберите дисциплину, чтобы выгрузить её ФОМ в Word.");
   return {
     el: h("div", { class: "row mt-m" }, blank, key, hint),
