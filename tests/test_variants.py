@@ -265,3 +265,27 @@ def test_each_student_gets_own_variant(admin: TestClient, login):
         )
         seen.add(frozenset(q["id"] for q in body["questions"]))
     assert len(seen) == 3
+
+
+def test_kind_counts_fix_composition_of_each_variant(admin: TestClient):
+    questions = {q["id"]: q for q in admin.get("/questions").json()}
+    kinds = {}
+    for q in questions.values():
+        if q["competency_id"] == by_code(admin, "ОПК-5")["id"]:
+            kinds[q["kind"]] = kinds.get(q["kind"], 0) + 1
+    assert kinds.get("matching", 0) >= 2 and kinds.get("sequence", 0) >= 1
+    response = create(admin, ["ОПК-5"], k=4, kind_counts={"matching": 2, "sequence": 1})
+    assert response.status_code == 201, response.text
+    detail = admin.get(f"/tests/{response.json()['id']}").json()
+    for v in detail["variants"]:
+        got = [questions[q["id"]]["kind"] for q in v["questions"]]
+        assert got.count("matching") == 2 and got.count("sequence") == 1
+        assert len(got) == 4 and got.count("open") + got.count("single") == 1
+
+
+def test_kind_counts_shortage_and_overflow(admin: TestClient):
+    overflow = create(admin, ["ОПК-5"], k=2, kind_counts={"matching": 2, "open": 1})
+    assert overflow.status_code == 400 and "задано 3" in overflow.json()["detail"]
+    short = create(admin, ["ОПК-5"], k=50, kind_counts={"single": 1})
+    assert short.status_code == 400
+    assert "ОПК-5: с выбором ответа – 0 из 1" in short.json()["detail"]

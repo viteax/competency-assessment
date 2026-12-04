@@ -288,3 +288,13 @@ details.card .card { border: none; padding: 0; margin: 12px 0 0; }
 /* Расшифровка компетенций у студента */
 .glossary { display: grid; gap: 12px; }
 .glossary-item ul { margin: 4px 0; padding-left: 20px; }
+
+/* Последовательность: перетаскивание за ручку */
+.drag-handle { cursor: grab; touch-action: none; user-select: none; padding: 0 6px; color: var(--muted); font-size: 18px; }
+.seq-list li.dragging { opacity: 0.6; outline: 2px dashed var(--accent); }
+.seq-list li .grow { flex: 1; }
+/* Выбор одного ответа */
+.choice-list { display: grid; gap: 6px; }
+/* Сценарий выполнения из ФОС заметнее стандартной подсказки */
+.question .hint.scenario { color: var(--text); background: var(--warn-bg); padding: 6px 10px; border-radius: 6px; white-space: pre-line; }
+.seq-list li .drag-handle { flex: none; }

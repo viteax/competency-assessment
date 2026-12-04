@@ -32,7 +32,7 @@ def test_numbers_and_choices(admin: TestClient):
     )
     assert messages(response) == [
         "Компетенция: нужно целое число",
-        "Тип задания: допустимые значения: 'matching', 'sequence', 'open'",
+        "Тип задания: допустимые значения: 'matching', 'sequence', 'open', 'single'",
     ]
 
 

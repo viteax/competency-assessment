@@ -32,6 +32,7 @@ TITLES = {
     models.QuestionKind.MATCHING: "Задание на установление соответствия",
     models.QuestionKind.SEQUENCE: "Задание на установление последовательности",
     models.QuestionKind.OPEN: "Задание открытого типа",
+    models.QuestionKind.SINGLE: "Задание закрытого типа с выбором одного ответа",
 }
 SCORING = (
     "Полное совпадение с верным ответом – 1 балл;\nневерный ответ или его отсутствие – 0 баллов."
@@ -160,7 +161,14 @@ def _header(doc: Document, header: FundHeader) -> None:
 
 
 def _scenario(question: models.Question) -> str:
+    if question.scenario:
+        return question.scenario
     kind = question.kind
+    if kind == models.QuestionKind.SINGLE:
+        return (
+            "Прочитайте задание и выберите один правильный ответ из предложенных.\n"
+            "Запишите номер выбранного варианта."
+        )
     if kind == models.QuestionKind.MATCHING:
         has_extra = sum(o.match_id is None for o in question.options) > sum(
             o.match_id is not None for o in question.options
@@ -230,6 +238,16 @@ def _sequence(doc: Document, question: models.Question, rng: random.Random, key:
     _answer_grid(doc, None, [str(number[o.id]) if key else "" for o in items])
 
 
+def _single(doc: Document, question: models.Question, rng: random.Random, key: bool) -> None:
+    shown = list(question.options)
+    rng.shuffle(shown)
+    for i, o in enumerate(shown, start=1):
+        _para(doc, f"{i}. {o.text}")
+    _para(doc)
+    right = next(i for i, o in enumerate(shown, start=1) if o.is_correct)
+    _para(doc, f"Ответ: {right}." if key else "Ответ: ____.")
+
+
 def _task(doc: Document, number: int, question: models.Question, key: bool) -> None:
     _para(doc)
     _para(doc, f"{number}. {TITLES[question.kind]}", bold=True)
@@ -246,6 +264,8 @@ def _task(doc: Document, number: int, question: models.Question, key: bool) -> N
         _matching(doc, question, rng, key)
     elif question.kind == models.QuestionKind.SEQUENCE:
         _sequence(doc, question, rng, key)
+    elif question.kind == models.QuestionKind.SINGLE:
+        _single(doc, question, rng, key)
     else:
         answer = " / ".join(o.text for o in question.options)
         _para(doc, f"Ответ: {answer}." if key else "Ответ: ________________.")

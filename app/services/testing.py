@@ -29,6 +29,14 @@ def ensure_unique_title(session: Session, title: str) -> None:
         )
 
 
+KIND_NAMES = {
+    models.QuestionKind.MATCHING: "на соответствие",
+    models.QuestionKind.SEQUENCE: "на последовательность",
+    models.QuestionKind.OPEN: "открытого типа",
+    models.QuestionKind.SINGLE: "с выбором ответа",
+}
+
+
 def _variant_chunks(
     pool: list[models.Question], k: int, count: int, rng: random.Random
 ) -> list[list[models.Question]]:
@@ -76,35 +84,55 @@ def create_test(
             "дисциплины разных направлений"
         )
     k = data.questions_per_competency
+    counts = {kind: n for kind, n in data.kind_counts.items() if n}
+    fixed = sum(counts.values())
+    if fixed > k:
+        raise DomainError(
+            f"по типам заданий задано {fixed} вопросов на компетенцию, а всего нужно {k}"
+        )
 
-    pools: list[list[models.Question]] = []
+    # Части пула компетенции: (вопросы, сколько взять в вариант). Без состава по типам – одна
+    # часть; с ним – по части на каждый заданный тип и часть «остальные типы».
+    parts_by_competency: list[list[tuple[list[models.Question], int]]] = []
+    short = []
     for competency in competencies:
         stmt = select(models.Question).where(models.Question.competency_id == competency.id)
         if disciplines:
             stmt = stmt.where(models.Question.discipline_id.in_([d.id for d in disciplines]))
-        pools.append(list(session.scalars(stmt.order_by(models.Question.id))))
-    short = [
-        f"{c.code} – {len(pool)} из {k}"
-        for c, pool in zip(competencies, pools, strict=True)
-        if len(pool) < k
-    ]
+        pool = list(session.scalars(stmt.order_by(models.Question.id)))
+        if not counts:
+            parts = [(pool, k)]
+            if len(pool) < k:
+                short.append(f"{competency.code} – {len(pool)} из {k}")
+        else:
+            parts = [([q for q in pool if q.kind == kind], n) for kind, n in counts.items()]
+            if k > fixed:
+                parts.append(([q for q in pool if q.kind not in counts], k - fixed))
+            names = [KIND_NAMES[kind] for kind in counts] + ["других типов"]
+            short += [
+                f"{competency.code}: {name} – {len(sub)} из {n}"
+                for (sub, n), name in zip(parts, names, strict=False)
+                if len(sub) < n
+            ]
+        parts_by_competency.append(parts)
     if short:
         where = " в выбранных дисциплинах" if disciplines else ""
         raise DomainError(f"не хватает вопросов{where}: {', '.join(short)}")
 
-    possible = prod(comb(len(pool), k) for pool in pools)  # различных вариантов всего
-    wanted = data.variant_count or min(len(pool) // k for pool in pools)
+    all_parts = [part for parts in parts_by_competency for part in parts]
+    possible = prod(comb(len(sub), n) for sub, n in all_parts)  # различных вариантов всего
+    wanted = data.variant_count or min(len(sub) // n for sub, n in all_parts)
     count = min(wanted, possible)
-    per_competency = [_variant_chunks(pool, k, count, rng) for pool in pools]
+    per_part = [_variant_chunks(sub, n, count, rng) for sub, n in all_parts]
 
     variants: list[list[models.Question]] = []
     seen: set[frozenset[int]] = set()
-    for chunks in zip(*per_competency, strict=True):
+    for chunks in zip(*per_part, strict=True):
         questions = [q for chunk in chunks for q in chunk]
         key = frozenset(q.id for q in questions)
         attempts = 0
         while key in seen and attempts < 50:  # такой вариант уже есть – собираем заново
-            questions = [q for pool in pools for q in rng.sample(pool, k)]
+            questions = [q for sub, n in all_parts for q in rng.sample(sub, n)]
             key = frozenset(q.id for q in questions)
             attempts += 1
         if key not in seen:
@@ -227,7 +255,12 @@ def _for_student(question: models.Question, rng: random.Random) -> schemas.Stude
         rng.shuffle(options)
     rng.shuffle(right)
     return schemas.StudentQuestionOut(
-        id=question.id, text=question.text, kind=kind, options=options, right=right
+        id=question.id,
+        text=question.text,
+        kind=kind,
+        scenario=question.scenario,
+        options=options,
+        right=right,
     )
 
 
@@ -263,6 +296,13 @@ def _grade(question: models.Question, answer: schemas.AnswerIn | None) -> tuple[
         if not set(order) <= ids:
             raise DomainError(f"в ответе на вопрос {question.id} чужие элементы")
         return order == [o.id for o in question.options], json.dumps({"order": order})
+    if kind == models.QuestionKind.SINGLE:
+        if answer.choice is None:
+            return False, None
+        if answer.choice not in ids:
+            raise DomainError(f"в ответе на вопрос {question.id} чужой вариант")
+        right = next(o.id for o in question.options if o.is_correct)
+        return answer.choice == right, json.dumps({"choice": answer.choice})
     pairs = answer.pairs or {}  # matching
     if not set(pairs) | set(pairs.values()) <= ids:
         raise DomainError(f"в ответе на вопрос {question.id} чужие элементы")

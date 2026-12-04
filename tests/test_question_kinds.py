@@ -1,4 +1,5 @@
-"""Задания на соответствие, последовательность и открытого типа: создание, проверка, правка."""
+"""Задания на соответствие, последовательность, открытого типа и с выбором одного ответа:
+создание, проверка, правка."""
 
 import random
 
@@ -58,7 +59,14 @@ def test_create_each_kind(admin: TestClient):
 @pytest.mark.parametrize(
     ("kind", "options", "message"),
     [
-        ("single", [{"text": "a"}, {"text": "b"}], "Тип задания: допустимые значения"),
+        ("choice", [{"text": "a"}, {"text": "b"}], "Тип задания: допустимые значения"),
+        ("single", [{"text": "a", "is_correct": True}], "не меньше двух вариантов"),
+        ("single", [{"text": "a"}, {"text": "b"}], "ровно один верный"),
+        (
+            "single",
+            [{"text": "a", "is_correct": True}, {"text": "b", "is_correct": True}],
+            "ровно один верный",
+        ),
         ("sequence", [{"text": "a"}], "не меньше двух"),
         ("matching", [{"text": "a", "match_index": 1}, {"text": "1"}], "не меньше двух пар"),
         (
@@ -246,3 +254,65 @@ def test_shuffle_never_keeps_the_answer_order():
         items = list(range(4))
         shuffle_away(items, random.Random(seed))
         assert items != [0, 1, 2, 3] and sorted(items) == [0, 1, 2, 3]
+
+
+SINGLE = [{"text": "TCP"}, {"text": "UDP", "is_correct": True}, {"text": "HTTP"}]
+
+
+def test_single_choice(admin, login, lone):
+    question, assignment = lone("single", SINGLE)
+    assert [o["is_correct"] for o in question["options"]] == [False, True, False]
+    q, result = submit(login("student1", "student123"), assignment, answer_for(question))
+    assert result["score"] == 1
+    assert {o["text"] for o in q["options"]} == {"TCP", "UDP", "HTTP"}
+    assert "is_correct" not in q["options"][0]  # верный вариант студенту не виден
+    _, wrong = submit(
+        login("student2", "student123"), assignment, answer_for(question, correct=False)
+    )
+    assert wrong["score"] == 0
+
+
+def test_single_choice_rejects_foreign_option(admin, student, lone):
+    question, assignment = lone("single", SINGLE)
+    started = student.post("/me/attempts", json={"assignment_id": assignment}).json()
+    response = student.post(
+        f"/me/attempts/{started['attempt_id']}/submit",
+        json={"answers": [{"question_id": question["id"], "choice": 999999}]},
+    )
+    assert response.status_code == 400
+
+
+def test_used_single_choice_keeps_right_answer(admin, lone):
+    question, _ = lone("single", SINGLE)
+    options = [
+        {"id": o["id"], "text": o["text"], "is_correct": o["is_correct"]}
+        for o in question["options"]
+    ]
+    payload = {
+        "competency_id": question["competency_id"],
+        "text": "уточнено",
+        "kind": "single",
+        "discipline_id": question["discipline_id"],
+        "options": options,
+    }
+    assert admin.put(f"/questions/{question['id']}", json=payload).status_code == 200
+    options[0]["is_correct"], options[1]["is_correct"] = True, False
+    assert admin.put(f"/questions/{question['id']}", json=payload).status_code == 409
+
+
+def test_scenario_reaches_the_student(admin, student, lone):
+    question, assignment = lone("open", [{"text": "42"}])
+    payload = {
+        "competency_id": question["competency_id"],
+        "text": question["text"],
+        "kind": "open",
+        "discipline_id": question["discipline_id"],
+        "scenario": "  Ответ – двузначное число, записанное цифрами.  ",
+        "options": [{"id": o["id"], "text": o["text"]} for o in question["options"]],
+    }
+    saved = admin.put(f"/questions/{question['id']}", json=payload).json()
+    assert saved["scenario"] == "Ответ – двузначное число, записанное цифрами."
+    started = student.post("/me/attempts", json={"assignment_id": assignment}).json()
+    assert started["questions"][0]["scenario"] == saved["scenario"]
+    payload["scenario"] = ""
+    assert admin.put(f"/questions/{question['id']}", json=payload).json()["scenario"] is None

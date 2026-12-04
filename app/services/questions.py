@@ -22,8 +22,11 @@ def _check_links(session: Session, data: schemas.QuestionIn) -> None:
 def build_options(data: schemas.QuestionIn) -> list[models.AnswerOption]:
     """Варианты в порядке списка (для последовательности это правильный порядок)."""
     open_kind = data.kind == models.QuestionKind.OPEN
+    single = data.kind == models.QuestionKind.SINGLE
     options = [
-        models.AnswerOption(text=o.text, is_correct=open_kind, position=i)
+        models.AnswerOption(
+            text=o.text, is_correct=open_kind or (single and o.is_correct), position=i
+        )
         for i, o in enumerate(data.options)
     ]
     for option, o in zip(options, data.options, strict=True):
@@ -41,6 +44,7 @@ def create_question(session: Session, data: schemas.QuestionIn) -> models.Questi
         text=data.text,
         kind=data.kind,
         difficulty=data.difficulty,
+        scenario=data.scenario,
         options=build_options(data),
     )
     return save(session, question)
@@ -60,6 +64,8 @@ def _same_answers(question: models.Question, data: schemas.QuestionUpdate) -> bo
         option = current[o.id]
         match_id = data.options[o.match_index].id if o.match_index is not None else None
         if option.match_id != match_id:
+            return False
+        if data.kind == models.QuestionKind.SINGLE and option.is_correct != o.is_correct:
             return False
     return True
 
@@ -92,6 +98,7 @@ def update_question(
     question.indicator_id = data.indicator_id
     question.discipline_id = data.discipline_id
     question.difficulty = data.difficulty
+    question.scenario = data.scenario
     question.text = data.text
     session.commit()
     return question

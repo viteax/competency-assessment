@@ -286,6 +286,7 @@ export const QUESTION_KINDS = {
   matching: "На установление соответствия",
   sequence: "На установление последовательности",
   open: "Открытого типа",
+  single: "С выбором одного ответа",
 };
 export const DIFFICULTIES = { basic: "Базовый (1–3 мин)", advanced: "Повышенный (3–5 мин)" };
 

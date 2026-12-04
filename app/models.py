@@ -54,6 +54,7 @@ class QuestionKind(enum.StrEnum):
     MATCHING = "matching"  # на установление соответствия
     SEQUENCE = "sequence"  # на установление последовательности
     OPEN = "open"  # открытого типа: ответ словом
+    SINGLE = "single"  # закрытого типа с выбором одного правильного ответа
 
 
 class Difficulty(enum.StrEnum):
@@ -433,6 +434,9 @@ class Question(Base):
         default=Difficulty.BASIC,
         server_default=Difficulty.BASIC.value,
     )
+    # «Сценарий выполнения» из ФОС: как записать ответ (например, «ответ – двузначное число
+    # цифрами»). Пусто – стандартная формулировка для типа задания.
+    scenario: Mapped[str | None] = mapped_column(Text)
 
     competency: Mapped[Competency] = relationship()
     indicator: Mapped[Indicator | None] = relationship()
@@ -441,7 +445,8 @@ class Question(Base):
     #   open     – допустимые ответы (сравниваются без учёта регистра);
     #   sequence – элементы в правильном порядке (position);
     #   matching – левый столбец (match – пара из правого) и правый столбец (match пуст;
-    #              в правом могут быть лишние элементы).
+    #              в правом могут быть лишние элементы);
+    #   single   – варианты ответа, верный ровно один (is_correct).
     options: Mapped[list["AnswerOption"]] = relationship(
         back_populates="question",
         cascade="all, delete-orphan",

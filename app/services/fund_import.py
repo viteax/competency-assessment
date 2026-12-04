@@ -40,7 +40,12 @@ _KINDS = {
     "задание на установление соответствия": models.QuestionKind.MATCHING,
     "задание на установление последовательности": models.QuestionKind.SEQUENCE,
     "задание открытого типа": models.QuestionKind.OPEN,
+    "задание закрытого типа с выбором одного": models.QuestionKind.SINGLE,
+    "задание с выбором одного": models.QuestionKind.SINGLE,
 }
+# Сценарий из документа сохраняется у заданий, где он подсказывает формат ответа; у
+# соответствия и последовательности в нём только порядок записи ответа на бумаге.
+_KEEP_SCENARIO = {models.QuestionKind.OPEN, models.QuestionKind.SINGLE}
 _DIFFICULTY = {"базовый": models.Difficulty.BASIC, "повышенный": models.Difficulty.ADVANCED}
 
 _NUMBER = re.compile(r"^(\d{1,3})\s*[.)]\s*")
@@ -181,6 +186,7 @@ class FundTask:
     text: str = ""
     options: list[schemas.AnswerOptionIn] = field(default_factory=list)
     difficulty: models.Difficulty = models.Difficulty.BASIC
+    scenario: str | None = None
     error: str | None = None
 
 
@@ -372,10 +378,38 @@ def _open(task: FundTask, body: list[Para | Grid], answer: str, grid: Grid | Non
     task.options = [schemas.AnswerOptionIn(text=a) for a in answers]
 
 
+def _single(task: FundTask, body: list[Para | Grid], answer: str, grid: Grid | None) -> None:
+    paras = [b for b in body if isinstance(b, Para) and b.text]
+    first = next(
+        (
+            i
+            for i, p in enumerate(paras)
+            if (p.numbered and p.numbered != "bullet") or _NUMBER.match(p.text)
+        ),
+        None,
+    )
+    if first is None:
+        raise ValueError("нет пронумерованных вариантов ответа")
+    task.text = "\n".join(p.text for p in paras[:first])
+    items = _items(paras[first:])
+    if len(items) < 2:
+        raise ValueError("вариантов ответа меньше двух")
+    if grid is not None and not answer:
+        answer = " ".join(grid.texts(0))
+    m = re.search(r"\d+", answer)
+    numbers = [n for n, _ in items]
+    if m is None or int(m[0]) not in numbers:
+        raise ValueError("в ответе нет номера одного из вариантов")
+    task.options = [
+        schemas.AnswerOptionIn(text=text, is_correct=n == int(m[0])) for n, text in items
+    ]
+
+
 _PARSERS = {
     models.QuestionKind.MATCHING: _matching,
     models.QuestionKind.SEQUENCE: _sequence,
     models.QuestionKind.OPEN: _open,
+    models.QuestionKind.SINGLE: _single,
 }
 
 
@@ -420,6 +454,9 @@ def parse(filename: str, data: bytes) -> FundDocument:
                 finish()
                 distribution = rows
             elif first.startswith("сценарий выполнения"):
+                if current is not None and current.kind in _KEEP_SCENARIO and len(block.rows) > 1:
+                    lines = [p.text for p in block.rows[1][0] if p.text]
+                    current.scenario = "\n".join(lines) or None
                 continue
             elif current is not None and answer is not None:
                 finish(block)  # таблица ответа
@@ -634,16 +671,22 @@ def _print(text: str, kind, pairs, items) -> tuple:
     return _norm(text), kind, pairs, ordered
 
 
+def _mark(text: str, kind, correct: bool) -> str:
+    """У выбора ответа верный вариант – часть задания: та же формулировка с другим верным
+    ответом – другое задание."""
+    return f"✓ {text}" if kind == models.QuestionKind.SINGLE and correct else text
+
+
 def _task_print(task: FundTask) -> tuple:
     options = task.options
     pairs = [(o.text, options[o.match_index].text) for o in options if o.match_index is not None]
-    items = [o.text for o in options if o.match_index is None]
+    items = [_mark(o.text, task.kind, o.is_correct) for o in options if o.match_index is None]
     return _print(task.text, task.kind, pairs, items)
 
 
 def _question_print(q: models.Question) -> tuple:
     pairs = [(o.text, o.match.text) for o in q.options if o.match is not None]
-    items = [o.text for o in q.options if o.match is None]
+    items = [_mark(o.text, q.kind, o.is_correct) for o in q.options if o.match is None]
     return _print(q.text, q.kind, pairs, items)
 
 
@@ -655,6 +698,8 @@ def _answer(task: FundTask) -> list[str]:
             for o in options
             if o.match_index is not None
         ]
+    if task.kind == models.QuestionKind.SINGLE:
+        return [o.text for o in options if o.is_correct]
     return [o.text for o in options]
 
 
@@ -781,6 +826,7 @@ def apply(
                 text=task.text,
                 kind=task.kind,
                 difficulty=task.difficulty,
+                scenario=task.scenario,
                 options=task.options,
             )
             session.add(
@@ -790,6 +836,7 @@ def apply(
                     text=task.text,
                     kind=task.kind,
                     difficulty=task.difficulty,
+                    scenario=data.scenario,
                     options=questions.build_options(data),
                 )
             )
